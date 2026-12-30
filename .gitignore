@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+out/
+dist/
+release/
+
+# Test & coverage artifacts
+coverage/
+test-results/
+playwright-report/
+
+# Cache and temp
+.eslintcache
+
+# OS / Editor
+.vscode/
+
+# AI agent tooling and internal planning 
+AGENTS.md
+docs/

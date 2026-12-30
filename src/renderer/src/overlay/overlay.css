@@ -1,0 +1,57 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body.overlay-body,
+#overlay-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+}
+
+.overlay-pill {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(24, 24, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f7f5f0;
+  font-family:
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  -webkit-app-region: drag;
+  cursor: move;
+}
+
+.overlay-pill--paused {
+  border-color: rgba(240, 180, 90, 0.72);
+  color: #f6dec0;
+}
+
+.overlay-paused-indicator {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f0b45a;
+}
+
+.overlay-time {
+  white-space: nowrap;
+}

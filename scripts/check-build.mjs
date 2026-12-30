@@ -1,9 +1,14 @@
 import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 
+const require = createRequire(import.meta.url)
 const FORBIDDEN_PATTERN = 'externalized for browser compatibility'
 
-const child = spawn('npx', ['electron-vite', 'build'], {
-  shell: process.platform === 'win32',
+const electronVitePkgDir = dirname(require.resolve('electron-vite/package.json'))
+const electronViteCli = join(electronVitePkgDir, 'bin', 'electron-vite.js')
+
+const child = spawn(process.execPath, [electronViteCli, 'build'], {
   stdio: ['inherit', 'pipe', 'pipe']
 })
 

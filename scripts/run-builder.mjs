@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
 
 /**
  * Cross-platform wrapper around electron-builder (no inline env vars in npm scripts).
@@ -15,11 +17,7 @@ if (mode !== 'pack' && mode !== 'dist') {
   process.exit(1)
 }
 
-const builderBin = resolve(
-  process.platform === 'win32'
-    ? 'node_modules/.bin/electron-builder.cmd'
-    : 'node_modules/.bin/electron-builder'
-)
+const builderCli = require.resolve('electron-builder/cli.js')
 
 const args =
   mode === 'pack'
@@ -32,9 +30,8 @@ const args =
       ]
     : ['--win', 'nsis', '--publish', 'never']
 
-const result = spawnSync(builderBin, args, {
-  stdio: 'inherit',
-  shell: process.platform === 'win32'
+const result = spawnSync(process.execPath, [builderCli, ...args], {
+  stdio: 'inherit'
 })
 
 process.exit(result.status ?? 1)

@@ -63,11 +63,14 @@ export {
   type ReconcileNewFileItem,
   type ReconcileStatus
 } from './reconcile'
+export { isOneDrivePath } from './onedrive'
 export {
   buildUpdatedGitignoreContent,
   computeGitignoreProposal,
   detectLineEnding,
+  getGitignoreManagedEntries,
   GITIGNORE_MANAGED_ENTRIES,
+  normalizeReportsIgnoreEntry,
   type GitignoreDiffLine,
   type GitignoreLineEnding,
   type GitignoreManagedEntry,

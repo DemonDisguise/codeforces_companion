@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { GITIGNORE_MANAGED_ENTRIES, type GitignoreManagedEntry } from '../../../shared/browserSafe'
+import { GITIGNORE_MANAGED_ENTRIES } from '../../../shared/browserSafe'
 import type {
   AppInfo,
   CatalogueStatusPayload,
@@ -45,7 +45,6 @@ export function SettingsPage({
   onChangeShowTagsDuringPractice
 }: SettingsPageProps): React.JSX.Element {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
-  const [pingStatus, setPingStatus] = useState<string | null>(null)
   const [workspaceBusy, setWorkspaceBusy] = useState(false)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [scanPayload, setScanPayload] = useState<WorkspaceScanPayload | null>(null)
@@ -53,9 +52,9 @@ export function SettingsPage({
   const [gitStatus, setGitStatus] = useState<GitStatusPayload | null>(null)
   const [gitLoading, setGitLoading] = useState(false)
   const [gitError, setGitError] = useState<string | null>(null)
-  const [selectedGitignoreEntries, setSelectedGitignoreEntries] = useState<GitignoreManagedEntry[]>(
-    [...GITIGNORE_MANAGED_ENTRIES]
-  )
+  const [selectedGitignoreEntries, setSelectedGitignoreEntries] = useState<string[]>([
+    ...GITIGNORE_MANAGED_ENTRIES
+  ])
   const [gitignoreApplying, setGitignoreApplying] = useState(false)
   const [gitignoreSuccess, setGitignoreSuccess] = useState<string | null>(null)
   const [catalogueStatus, setCatalogueStatus] = useState<CatalogueStatusPayload | null>(null)
@@ -220,15 +219,6 @@ export function SettingsPage({
     }
   }, [workspacePath])
 
-  const handlePing = async (): Promise<void> => {
-    try {
-      const res = await window.companion.ping({ message: 'health-check' })
-      setPingStatus(res.reply)
-    } catch (err) {
-      setPingStatus(err instanceof Error ? err.message : 'IPC check failed')
-    }
-  }
-
   const handleRescan = async (): Promise<void> => {
     setWorkspaceBusy(true)
     setWorkspaceError(null)
@@ -245,7 +235,7 @@ export function SettingsPage({
     }
   }
 
-  const handleToggleGitignoreEntry = (entry: GitignoreManagedEntry): void => {
+  const handleToggleGitignoreEntry = (entry: string): void => {
     setSelectedGitignoreEntries((prev) =>
       prev.includes(entry) ? prev.filter((item) => item !== entry) : [...prev, entry]
     )
@@ -576,7 +566,7 @@ export function SettingsPage({
                       <code>later/</code>:{' '}
                       <strong>{gitStatus.laterIgnored ? 'Ignored' : 'Not ignored'}</strong>
                       {' · '}
-                      <code>reports/</code>:{' '}
+                      <code>{gitStatus.gitignoreProposal.reportsEntry}</code>:{' '}
                       <strong>{gitStatus.reportsIgnored ? 'Ignored' : 'Not ignored'}</strong>
                     </span>
                   </div>
@@ -637,8 +627,9 @@ export function SettingsPage({
                   <>
                     <p className="git-notice">
                       Only solved files at rating roots are published; <code>todo/</code>,{' '}
-                      <code>attempted/</code>, <code>later/</code>, and <code>reports/</code> can
-                      stay local. Existing lines (including <code>edu/</code>) are untouched.
+                      <code>attempted/</code>, <code>later/</code>, and{' '}
+                      <code>{gitStatus.gitignoreProposal.reportsEntry}</code> can stay local.
+                      Existing lines (including <code>edu/</code>) are untouched.
                     </p>
                     <p className="git-notice">
                       If files in those folders are already tracked, <code>.gitignore</code> will
@@ -647,7 +638,7 @@ export function SettingsPage({
                     </p>
 
                     <div className="gitignore-selector" role="group" aria-label="Folders to ignore">
-                      {GITIGNORE_MANAGED_ENTRIES.map((entry) => {
+                      {gitStatus.gitignoreProposal.managedEntries.map((entry) => {
                         const alreadyPresent =
                           gitStatus.gitignoreProposal.alreadyPresentEntries.includes(entry)
                         const checked = alreadyPresent || selectedGitignoreEntries.includes(entry)
@@ -701,7 +692,8 @@ export function SettingsPage({
                   <>
                     <p className="status-message status-message--ok">
                       <code>.gitignore</code> already includes <code>**/todo/</code>,{' '}
-                      <code>**/attempted/</code>, <code>**/later/</code>, and <code>reports/</code>.
+                      <code>**/attempted/</code>, <code>**/later/</code>, and{' '}
+                      <code>{gitStatus.gitignoreProposal.reportsEntry}</code>.
                     </p>
                     <p className="git-notice">
                       If files in those folders are already tracked, <code>.gitignore</code> will
@@ -1185,12 +1177,7 @@ export function SettingsPage({
                 ? `${appInfo.name} v${appInfo.version} · Electron ${appInfo.electronVersion}`
                 : 'Loading application details'}
             </div>
-            {pingStatus ? <div className="settings-row-desc">IPC: {pingStatus}</div> : null}
           </div>
-
-          <button type="button" className="btn" onClick={() => void handlePing()}>
-            Verify IPC
-          </button>
         </div>
 
         <UpdatesCard />
@@ -1284,6 +1271,7 @@ export function SettingsPage({
                     .then((prefs) => {
                       setReportsFolderInput(prefs.folderName)
                       setReportsNotice(`Saved folder name: ${prefs.folderName}`)
+                      void loadGitStatus()
                       return window.companion.getReportsStatus()
                     })
                     .then((status) => {
@@ -1340,13 +1328,6 @@ export function SettingsPage({
               </button>
             </div>
           </div>
-        </div>
-
-        <div className="empty-panel">
-          <h2 className="empty-panel-title">Reports screen</h2>
-          <p className="empty-panel-body">
-            The in-app Reports viewer and reflection editor will be added in the next slice.
-          </p>
         </div>
       </div>
     </section>

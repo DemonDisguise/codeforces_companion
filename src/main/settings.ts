@@ -25,6 +25,7 @@ export interface AppSettings {
   workspaces: WorkspaceRegistryEntry[]
   overlay?: OverlaySettings
   updates?: UpdateSettings
+  oneDriveNoticeDismissed?: boolean
 }
 
 export type SettingsReadStatus = 'ok' | 'missing' | 'recovered-bak' | 'error'
@@ -78,7 +79,8 @@ export function emptySettings(): AppSettings {
     cfHandle: null,
     workspaces: [],
     overlay: defaultOverlaySettings(),
-    updates: defaultUpdateSettings()
+    updates: defaultUpdateSettings(),
+    oneDriveNoticeDismissed: false
   }
 }
 
@@ -175,7 +177,8 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
       cfHandle: normalizeHandle(record.cfHandle),
       workspaces,
       overlay: normalizeOverlaySettings(record.overlay),
-      updates: normalizeUpdateSettings(record.updates)
+      updates: normalizeUpdateSettings(record.updates),
+      oneDriveNoticeDismissed: record.oneDriveNoticeDismissed === true
     }
   }
 
@@ -338,7 +341,8 @@ async function writeSettingsInternal(userDataDir: string, settings: AppSettings)
       .map((w) => normalizeRegistryEntry(w))
       .filter((w): w is WorkspaceRegistryEntry => w !== null),
     overlay: normalizeOverlaySettings(settings.overlay),
-    updates: normalizeUpdateSettings(settings.updates)
+    updates: normalizeUpdateSettings(settings.updates),
+    oneDriveNoticeDismissed: settings.oneDriveNoticeDismissed === true
   }
 
   const payload = `${JSON.stringify(normalized, null, 2)}\n`
@@ -504,6 +508,22 @@ export async function updateUpdateSettings(
     }
   })
   return normalizeUpdateSettings(updated.updates)
+}
+
+export async function readOneDriveNoticeDismissed(userDataDir: string): Promise<boolean> {
+  const result = await readSettingsSafe(userDataDir)
+  return result.settings.oneDriveNoticeDismissed === true
+}
+
+export async function setOneDriveNoticeDismissed(
+  userDataDir: string,
+  dismissed: boolean
+): Promise<boolean> {
+  const updated = await updateSettings(userDataDir, (current) => ({
+    ...current,
+    oneDriveNoticeDismissed: dismissed
+  }))
+  return updated.oneDriveNoticeDismissed === true
 }
 
 /**

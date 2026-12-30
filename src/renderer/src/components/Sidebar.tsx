@@ -1,4 +1,5 @@
 import type { WorkspaceStatus } from '../../../shared/ipc'
+import logoUrl from '../assets/logo.svg'
 
 export type RouteId =
   'dashboard' | 'practice' | 'problems' | 'review' | 'analytics' | 'reports' | 'settings'
@@ -48,7 +49,20 @@ export function Sidebar({
 }: SidebarProps): React.JSX.Element {
   return (
     <aside className="sidebar" aria-label="Primary navigation">
-      <div className="sidebar-brand">Companion</div>
+      <div className="sidebar-brand">
+        <img
+          src={logoUrl}
+          alt="Codeforces Companion"
+          width={32}
+          height={32}
+          className="sidebar-brand-logo"
+          draggable={false}
+        />
+        <div className="sidebar-brand-text">
+          <span className="sidebar-brand-label">Codeforces</span>
+          <span className="sidebar-brand-title">Companion</span>
+        </div>
+      </div>
 
       {PRIMARY_NAV_ITEMS.map((item) => {
         const isActive = activeRoute === item.id

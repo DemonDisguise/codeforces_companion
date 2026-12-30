@@ -116,7 +116,7 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     title: 'Codeforces Companion',
-    ...(process.platform === 'linux' ? { icon } : {}),
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

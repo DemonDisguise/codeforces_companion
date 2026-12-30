@@ -22,6 +22,7 @@ import {
   type IgnoreSyncSuggestionsBatchRequest,
   type OpenExternalRequest,
   type OverlayPrefsPatch,
+  type OneDriveNoticePayload,
   type PingRequest,
   type PracticePrefsPayload,
   type PracticeSessionSnapshot,
@@ -219,6 +220,10 @@ const companionApi: CompanionApi = {
   getReportsPrefs: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_REPORTS_PREFS),
   setReportsPrefs: (payload: ReportsPrefsPatch) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_REPORTS_PREFS, payload),
+  getOneDriveNotice: (): Promise<OneDriveNoticePayload> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_ONEDRIVE_NOTICE),
+  dismissOneDriveNotice: (): Promise<OneDriveNoticePayload> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_DISMISS_ONEDRIVE_NOTICE),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_GET_STATE),
   checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_CHECK),
   downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_DOWNLOAD),

@@ -1,4 +1,4 @@
-import { GITIGNORE_MANAGED_ENTRIES, type GitignoreManagedEntry } from '../core/gitignore'
+import { GITIGNORE_MANAGED_ENTRIES } from '../core/gitignore'
 import {
   isValidLocalDateKey,
   MAX_REFLECTION_LENGTH,
@@ -107,6 +107,8 @@ export const IPC_CHANNELS = {
   ANALYTICS_GET_SUMMARY: 'analytics:getSummary',
   SETTINGS_GET_REPORTS_PREFS: 'settings:getReportsPrefs',
   SETTINGS_SET_REPORTS_PREFS: 'settings:setReportsPrefs',
+  SETTINGS_GET_ONEDRIVE_NOTICE: 'settings:getOneDriveNotice',
+  SETTINGS_DISMISS_ONEDRIVE_NOTICE: 'settings:dismissOneDriveNotice',
   OVERLAY_STATE: 'overlay:state',
   OVERLAY_OPEN_MAIN: 'overlay:openMain',
   OVERLAY_TOGGLE_PAUSE: 'overlay:togglePause',
@@ -371,7 +373,7 @@ export interface GitStatusPayload {
 }
 
 export interface ApplyGitignoreRequest {
-  entries?: GitignoreManagedEntry[]
+  entries?: string[]
 }
 
 export interface ApplyGitignoreResult {
@@ -469,7 +471,7 @@ export interface GitStatusPayload {
 }
 
 export interface ApplyGitignoreRequest {
-  entries?: GitignoreManagedEntry[]
+  entries?: string[]
 }
 
 export interface ApplyGitignoreResult {
@@ -1001,12 +1003,19 @@ export interface CompanionApi {
   getAnalyticsSummary: () => Promise<AnalyticsSummaryPayload>
   getReportsPrefs: () => Promise<ReportsPrefsPayload>
   setReportsPrefs: (payload: ReportsPrefsPatch) => Promise<ReportsPrefsPayload>
+  getOneDriveNotice: () => Promise<OneDriveNoticePayload>
+  dismissOneDriveNotice: () => Promise<OneDriveNoticePayload>
   getUpdateState: () => Promise<UpdateStatePayload>
   checkForUpdates: () => Promise<UpdateStatePayload>
   downloadUpdate: () => Promise<UpdateActionResult>
   installUpdate: () => Promise<UpdateActionResult>
   setAutoCheckUpdates: (payload: SetAutoCheckUpdatesRequest) => Promise<UpdateStatePayload>
   onUpdateStateChanged: (listener: (state: UpdateStatePayload) => void) => () => void
+}
+
+export interface OneDriveNoticePayload {
+  isOneDrivePath: boolean
+  dismissed: boolean
 }
 
 export type UpdateStatus =
@@ -1441,13 +1450,17 @@ export function validateApplyGitignoreRequest(payload: unknown): ApplyGitignoreR
   if (!Array.isArray(record.entries)) {
     throw new Error('Gitignore entries must be an array.')
   }
-  const entries: GitignoreManagedEntry[] = []
+  const entries: string[] = []
   for (const entry of record.entries) {
-    if (typeof entry !== 'string' || !MANAGED_GITIGNORE_ENTRY_SET.has(entry)) {
+    if (typeof entry !== 'string' || entry.trim().length === 0) {
       throw new Error('Invalid .gitignore entry selection.')
     }
-    if (!entries.includes(entry as GitignoreManagedEntry)) {
-      entries.push(entry as GitignoreManagedEntry)
+    const trimmed = entry.trim()
+    if (!MANAGED_GITIGNORE_ENTRY_SET.has(trimmed) && !/^[^/\\:*?"<>|\r\n]+\/$/.test(trimmed)) {
+      throw new Error('Invalid .gitignore entry selection.')
+    }
+    if (!entries.includes(trimmed)) {
+      entries.push(trimmed)
     }
   }
   return { entries }

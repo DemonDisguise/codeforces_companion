@@ -1,4 +1,10 @@
-import type { BrowserWindow, Input } from 'electron'
+import {
+  Menu,
+  type BrowserWindow,
+  type ContextMenuParams,
+  type Input,
+  type MenuItemConstructorOptions
+} from 'electron'
 
 /**
  * Returns true for keyboard shortcuts that open DevTools or element inspection.
@@ -24,8 +30,44 @@ export function isBlockedDevToolsShortcut(
   return false
 }
 
+export type MinimalContextMenuParams = Pick<
+  ContextMenuParams,
+  'isEditable' | 'selectionText' | 'editFlags'
+>
+
+/**
+ * Builds a minimal Cut / Copy / Paste / Select All context menu template
+ * strictly for editable fields and text selections. Returns null when
+ * no context menu should be shown. Never includes Inspect, Reload, or links.
+ */
+export function buildContextMenuTemplate(
+  params: MinimalContextMenuParams
+): MenuItemConstructorOptions[] | null {
+  const hasSelection = params.selectionText.length > 0
+  if (!params.isEditable && !hasSelection) {
+    return null
+  }
+
+  const template: MenuItemConstructorOptions[] = []
+  if (params.isEditable) {
+    template.push(
+      { role: 'cut', enabled: Boolean(params.editFlags.canCut) },
+      { role: 'copy', enabled: Boolean(params.editFlags.canCopy) },
+      { role: 'paste', enabled: Boolean(params.editFlags.canPaste) },
+      { type: 'separator' },
+      { role: 'selectAll', enabled: Boolean(params.editFlags.canSelectAll) }
+    )
+  } else {
+    template.push(
+      { role: 'copy', enabled: Boolean(params.editFlags.canCopy) },
+      { role: 'selectAll', enabled: Boolean(params.editFlags.canSelectAll) }
+    )
+  }
+  return template
+}
+
 export interface WindowHardeningOptions {
-  /** Prevent default browser context menu (no "Inspect" item). Keep false for windows with their own menu. */
+  /** Replace default browser context menu (no "Inspect" item) with minimal text/edit menu. Keep false for windows with their own menu. */
   suppressContextMenu: boolean
 }
 
@@ -49,8 +91,14 @@ export function applyPackagedWindowHardening(
   })
 
   if (options.suppressContextMenu) {
-    win.webContents.on('context-menu', (event) => {
+    win.webContents.on('context-menu', (event, params) => {
       event.preventDefault()
+      const template = buildContextMenuTemplate(params)
+      if (!template) {
+        return
+      }
+      const menu = Menu.buildFromTemplate(template)
+      menu.popup({ window: win })
     })
   }
 }

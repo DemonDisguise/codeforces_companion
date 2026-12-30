@@ -12,12 +12,38 @@ export interface GitignoreDiffLine {
 export interface GitignoreProposal {
   hasGitignore: boolean
   lineEnding: 'CRLF' | 'LF'
-  missingEntries: GitignoreManagedEntry[]
-  selectedMissingEntries: GitignoreManagedEntry[]
-  alreadyPresentEntries: GitignoreManagedEntry[]
+  managedEntries: string[]
+  reportsEntry: string
+  missingEntries: string[]
+  selectedMissingEntries: string[]
+  alreadyPresentEntries: string[]
   needsUpdate: boolean
   diffLines: GitignoreDiffLine[]
   diffText: string
+}
+
+/**
+ * Normalizes the configured reports folder name into a single `.gitignore`
+ * directory entry (e.g. `'reports'` -> `'reports/'`).
+ * Falls back to `'reports/'` when empty or invalid.
+ */
+export function normalizeReportsIgnoreEntry(reportsFolderName?: string | null): string {
+  if (typeof reportsFolderName !== 'string') {
+    return 'reports/'
+  }
+  const cleaned = reportsFolderName.trim().replace(/^[/\\]+|[/\\]+$/g, '')
+  if (cleaned.length === 0 || cleaned.includes('/') || cleaned.includes('\\') || cleaned === '..') {
+    return 'reports/'
+  }
+  return `${cleaned}/`
+}
+
+/**
+ * Returns the managed `.gitignore` entries using the configured reports folder name.
+ */
+export function getGitignoreManagedEntries(reportsFolderName?: string | null): string[] {
+  const reportsEntry = normalizeReportsIgnoreEntry(reportsFolderName)
+  return ['**/todo/', '**/attempted/', '**/later/', reportsEntry]
 }
 
 function splitLinesPreservingContent(content: string): string[] {
@@ -41,11 +67,14 @@ export function detectLineEnding(content: string | null): GitignoreLineEnding {
 
 export function computeGitignoreProposal(
   existingContent: string | null,
-  selectedEntries?: readonly GitignoreManagedEntry[]
+  selectedEntries?: readonly string[],
+  reportsFolderName?: string | null
 ): GitignoreProposal {
   const hasGitignore = existingContent !== null
   const eol = detectLineEnding(existingContent)
   const lineEnding: 'CRLF' | 'LF' = eol === '\r\n' ? 'CRLF' : 'LF'
+  const reportsEntry = normalizeReportsIgnoreEntry(reportsFolderName)
+  const managedEntries = getGitignoreManagedEntries(reportsFolderName)
 
   const existingLines = existingContent !== null ? splitLinesPreservingContent(existingContent) : []
   const existingEntrySet = new Set(
@@ -54,10 +83,10 @@ export function computeGitignoreProposal(
       .filter((line) => line.length > 0 && !line.startsWith('#'))
   )
 
-  const missingEntries: GitignoreManagedEntry[] = []
-  const alreadyPresentEntries: GitignoreManagedEntry[] = []
+  const missingEntries: string[] = []
+  const alreadyPresentEntries: string[] = []
 
-  for (const entry of GITIGNORE_MANAGED_ENTRIES) {
+  for (const entry of managedEntries) {
     if (existingEntrySet.has(entry)) {
       alreadyPresentEntries.push(entry)
     } else {
@@ -116,6 +145,8 @@ export function computeGitignoreProposal(
   return {
     hasGitignore,
     lineEnding,
+    managedEntries,
+    reportsEntry,
     missingEntries,
     selectedMissingEntries,
     alreadyPresentEntries,
@@ -131,12 +162,13 @@ export function computeGitignoreProposal(
  */
 export function buildUpdatedGitignoreContent(
   existingContent: string | null,
-  selectedEntries?: readonly GitignoreManagedEntry[]
+  selectedEntries?: readonly string[],
+  reportsFolderName?: string | null
 ): {
   content: string
   proposal: GitignoreProposal
 } {
-  const proposal = computeGitignoreProposal(existingContent, selectedEntries)
+  const proposal = computeGitignoreProposal(existingContent, selectedEntries, reportsFolderName)
   if (proposal.selectedMissingEntries.length === 0) {
     return {
       content: existingContent ?? '',

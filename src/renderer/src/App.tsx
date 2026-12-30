@@ -17,7 +17,6 @@ import {
 } from './features/onboarding/reviewModel'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
 import { PracticePage } from './pages/PracticePage'
 import { ProblemsPage } from './pages/ProblemsPage'
 import { ReportsPage } from './pages/ReportsPage'
@@ -60,6 +59,10 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
   const [currentSession, setCurrentSession] = useState<PracticeSessionSnapshot | null>(null)
   const [sessionLoaded, setSessionLoaded] = useState(false)
   const [showTagsDuringPractice, setShowTagsDuringPractice] = useState(false)
+  const [oneDriveNotice, setOneDriveNotice] = useState<{
+    isOneDrivePath: boolean
+    dismissed: boolean
+  }>({ isOneDrivePath: false, dismissed: true })
   const [practiceIntent, setPracticeIntent] = useState<{
     key: number
     preselectRating: number | null
@@ -201,6 +204,14 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
       .catch(() => {
         // Non-fatal.
       })
+    window.companion
+      .getOneDriveNotice()
+      .then((notice) => {
+        if (active) setOneDriveNotice(notice)
+      })
+      .catch(() => {
+        // Non-fatal.
+      })
     const unsubscribeSession = window.companion.onSessionUpdated((snap) => {
       if (active) {
         setCurrentSession(snap)
@@ -324,6 +335,39 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
         practicePaused={currentSession?.session.status === 'paused'}
       />
       <main className="main-area">
+        {oneDriveNotice.isOneDrivePath && !oneDriveNotice.dismissed ? (
+          <div className="page-container" style={{ paddingBottom: 0 }}>
+            <div className="classify-alert classify-alert--warning" role="status">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 12
+                }}
+              >
+                <div>
+                  <strong>Workspace is inside OneDrive.</strong> OneDrive can briefly lock files
+                  during sync, turn files into online-only placeholders, or disturb{' '}
+                  <code>.git</code> folders. Consider moving your workspace outside OneDrive or
+                  marking the folder as <strong>Always keep on this device</strong>. Your app
+                  database stays safely in AppData.
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  style={{ flex: 'none' }}
+                  onClick={() => {
+                    setOneDriveNotice((prev) => ({ ...prev, dismissed: true }))
+                    void window.companion.dismissOneDriveNotice().catch(() => undefined)
+                  }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
         {reconcileState.looksEmptyWarning && !manualReimportOpen && activeRoute !== 'settings' ? (
           <div className="page-container" style={{ paddingBottom: 0 }}>
             <div className="classify-alert classify-alert--warning" role="alert">
@@ -436,9 +480,7 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
               void window.companion.setPracticePrefs({ showTagsDuringPractice: next })
             }}
           />
-        ) : (
-          <PlaceholderPage route={activeRoute} />
-        )}
+        ) : null}
       </main>
     </div>
   )

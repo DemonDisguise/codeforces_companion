@@ -5,6 +5,7 @@ import { CfApiClient, CfApiError, formatCfApiError } from '../api'
 import {
   ensureEmptyTodoFile,
   formatSuggestedCommitMessage,
+  isOneDrivePath,
   isPathInsideWorkspace,
   scanWorkspace,
   toLocalDateKey
@@ -128,7 +129,9 @@ import { isIpcSenderAuthorized } from './overlaySender'
 import { StorageService } from './storageService'
 import {
   readGlobalCfHandle,
+  readOneDriveNoticeDismissed,
   readOverlaySettings,
+  setOneDriveNoticeDismissed,
   updateOverlaySettings,
   writeGlobalCfHandle
 } from './settings'
@@ -829,7 +832,10 @@ export function registerIpcHandlers(
     if (!workspacePath) {
       throw new Error('Workspace folder is not configured.')
     }
-    return getWorkspaceGitStatus(workspacePath)
+    const reportsFolderName = workspaceDbManager.getDbContext()?.db.isOpen
+      ? workspaceDbManager.getReportService().getPrefs().folderName
+      : 'reports'
+    return getWorkspaceGitStatus(workspacePath, reportsFolderName)
   })
 
   ipcMain.handle(
@@ -840,7 +846,10 @@ export function registerIpcHandlers(
       if (!workspacePath) {
         throw new Error('Workspace folder is not configured.')
       }
-      return applyWorkspaceGitignore(workspacePath, entries)
+      const reportsFolderName = workspaceDbManager.getDbContext()?.db.isOpen
+        ? workspaceDbManager.getReportService().getPrefs().folderName
+        : 'reports'
+      return applyWorkspaceGitignore(workspacePath, entries, reportsFolderName)
     }
   )
 
@@ -1672,6 +1681,26 @@ export function registerIpcHandlers(
       throw new Error('Unauthorized overlay IPC sender.')
     }
     deps.togglePause?.()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_ONEDRIVE_NOTICE, async (event) => {
+    assertMainSender(event.sender.id)
+    const workspacePath = workspaceDbManager.getWorkspacePath()
+    const dismissed = await readOneDriveNoticeDismissed(app.getPath('userData'))
+    return {
+      isOneDrivePath: isOneDrivePath(workspacePath),
+      dismissed
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_DISMISS_ONEDRIVE_NOTICE, async (event) => {
+    assertMainSender(event.sender.id)
+    const workspacePath = workspaceDbManager.getWorkspacePath()
+    const dismissed = await setOneDriveNoticeDismissed(app.getPath('userData'), true)
+    return {
+      isOneDrivePath: isOneDrivePath(workspacePath),
+      dismissed
+    }
   })
 
   ipcMain.handle(IPC_CHANNELS.UPDATES_GET_STATE, async (event): Promise<UpdateStatePayload> => {

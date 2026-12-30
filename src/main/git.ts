@@ -7,7 +7,7 @@ import {
   computeGitignoreProposal,
   isPathInsideWorkspace,
   normalizeComparisonPath,
-  type GitignoreManagedEntry,
+  normalizeReportsIgnoreEntry,
   type GitignoreProposal
 } from '../core'
 import type { ApplyGitignoreResult, GitFileEntry, GitStatusPayload } from '../shared/ipc'
@@ -130,16 +130,26 @@ async function readWorkspaceGitignore(workspacePath: string): Promise<{
 /**
  * Computes read-only Git status and `.gitignore` proposal for the workspace.
  */
-export async function getWorkspaceGitStatus(workspacePath: string): Promise<GitStatusPayload> {
+export async function getWorkspaceGitStatus(
+  workspacePath: string,
+  reportsFolderName?: string | null
+): Promise<GitStatusPayload> {
   const validation = await validateWorkspacePath(workspacePath)
   if (!validation.ok) {
     throw new Error(validation.reason)
   }
 
+  const reportsEntry = normalizeReportsIgnoreEntry(reportsFolderName)
+  const reportsDirName = reportsEntry.slice(0, -1)
+
   const resolvedWorkspace = validation.path
   const { content: gitignoreContent, error: gitignoreError } =
     await readWorkspaceGitignore(resolvedWorkspace)
-  const gitignoreProposal: GitignoreProposal = computeGitignoreProposal(gitignoreContent)
+  const gitignoreProposal: GitignoreProposal = computeGitignoreProposal(
+    gitignoreContent,
+    undefined,
+    reportsDirName
+  )
 
   const versionResult = await runGitCommand(['--version'], resolvedWorkspace)
   if (versionResult.enoent) {
@@ -222,7 +232,7 @@ export async function getWorkspaceGitStatus(workspacePath: string): Promise<GitS
         'attempted/',
         'r_800/later/',
         'later/',
-        'reports/'
+        reportsEntry
       ],
       resolvedWorkspace
     )
@@ -260,7 +270,7 @@ export async function getWorkspaceGitStatus(workspacePath: string): Promise<GitS
     todoIgnored: ignoredTokens.has('r_800/todo') || ignoredTokens.has('todo'),
     attemptedIgnored: ignoredTokens.has('r_800/attempted') || ignoredTokens.has('attempted'),
     laterIgnored: ignoredTokens.has('r_800/later') || ignoredTokens.has('later'),
-    reportsIgnored: ignoredTokens.has('reports'),
+    reportsIgnored: ignoredTokens.has(reportsDirName),
     gitignoreProposal,
     error: gitignoreError
   }
@@ -272,7 +282,8 @@ export async function getWorkspaceGitStatus(workspacePath: string): Promise<GitS
  */
 export async function applyWorkspaceGitignore(
   workspacePath: string,
-  selectedEntries?: readonly GitignoreManagedEntry[]
+  selectedEntries?: readonly string[],
+  reportsFolderName?: string | null
 ): Promise<ApplyGitignoreResult> {
   const validation = await validateWorkspacePath(workspacePath)
   if (!validation.ok) {
@@ -293,13 +304,14 @@ export async function applyWorkspaceGitignore(
 
   const { content: nextContent, proposal } = buildUpdatedGitignoreContent(
     existingContent,
-    selectedEntries
+    selectedEntries,
+    reportsFolderName
   )
   if (proposal.selectedMissingEntries.length === 0) {
     return {
       applied: false,
       addedEntries: [],
-      gitStatus: await getWorkspaceGitStatus(workspaceRealPath)
+      gitStatus: await getWorkspaceGitStatus(workspaceRealPath, reportsFolderName)
     }
   }
 
@@ -308,6 +320,6 @@ export async function applyWorkspaceGitignore(
   return {
     applied: true,
     addedEntries: proposal.selectedMissingEntries,
-    gitStatus: await getWorkspaceGitStatus(workspaceRealPath)
+    gitStatus: await getWorkspaceGitStatus(workspaceRealPath, reportsFolderName)
   }
 }

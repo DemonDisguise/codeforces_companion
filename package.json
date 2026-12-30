@@ -3,8 +3,17 @@
   "version": "0.1.0",
   "description": "Windows-first desktop companion for Codeforces practice",
   "main": "./out/main/index.js",
-  "author": "example.com",
-  "homepage": "https://electron-vite.org",
+  "author": "DemonDisguise",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://github.com/DemonDisguise/codeforces_companion",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DemonDisguise/codeforces_companion.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DemonDisguise/codeforces_companion/issues"
+  },
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -109,7 +109,13 @@ export const IPC_CHANNELS = {
   SETTINGS_SET_REPORTS_PREFS: 'settings:setReportsPrefs',
   OVERLAY_STATE: 'overlay:state',
   OVERLAY_OPEN_MAIN: 'overlay:openMain',
-  OVERLAY_TOGGLE_PAUSE: 'overlay:togglePause'
+  OVERLAY_TOGGLE_PAUSE: 'overlay:togglePause',
+  UPDATES_GET_STATE: 'updates:getState',
+  UPDATES_CHECK: 'updates:check',
+  UPDATES_DOWNLOAD: 'updates:download',
+  UPDATES_INSTALL: 'updates:install',
+  UPDATES_SET_AUTO_CHECK: 'updates:setAutoCheck',
+  UPDATES_STATE_CHANGED: 'updates:stateChanged'
 } as const
 
 export type ProblemStatus = 'unreviewed' | 'todo' | 'attempted' | 'later' | 'solved'
@@ -995,6 +1001,37 @@ export interface CompanionApi {
   getAnalyticsSummary: () => Promise<AnalyticsSummaryPayload>
   getReportsPrefs: () => Promise<ReportsPrefsPayload>
   setReportsPrefs: (payload: ReportsPrefsPatch) => Promise<ReportsPrefsPayload>
+  getUpdateState: () => Promise<UpdateStatePayload>
+  checkForUpdates: () => Promise<UpdateStatePayload>
+  downloadUpdate: () => Promise<UpdateActionResult>
+  installUpdate: () => Promise<UpdateActionResult>
+  setAutoCheckUpdates: (payload: SetAutoCheckUpdatesRequest) => Promise<UpdateStatePayload>
+  onUpdateStateChanged: (listener: (state: UpdateStatePayload) => void) => () => void
+}
+
+export type UpdateStatus =
+  'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'ready' | 'error'
+
+export interface UpdateStatePayload {
+  status: UpdateStatus
+  currentVersion: string
+  availableVersion: string | null
+  releaseNotes: string | null
+  progressPercent: number | null
+  lastCheckedAt: string | null
+  autoCheck: boolean
+  isPackaged: boolean
+  message: string | null
+}
+
+export interface UpdateActionResult {
+  ok: boolean
+  state: UpdateStatePayload
+  error: string | null
+}
+
+export interface SetAutoCheckUpdatesRequest {
+  autoCheck: boolean
 }
 
 export interface ReportDateRequest {
@@ -2122,6 +2159,17 @@ export function validateCopyCommitMessageRequest(payload: unknown): CopyCommitMe
     )
   }
   return { text: trimmed }
+}
+
+export function validateSetAutoCheckUpdatesRequest(payload: unknown): SetAutoCheckUpdatesRequest {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    throw new Error('Auto-check updates payload must be an object.')
+  }
+  const record = payload as Record<string, unknown>
+  if (typeof record.autoCheck !== 'boolean') {
+    throw new Error('autoCheck must be a boolean.')
+  }
+  return { autoCheck: record.autoCheck }
 }
 
 export function isAllowedExternalUrl(rawUrl: string): boolean {

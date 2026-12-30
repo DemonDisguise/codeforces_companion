@@ -13,12 +13,18 @@ export interface WorkspaceRegistryEntry {
   lastOpenedAt: string
 }
 
+export interface UpdateSettings {
+  autoCheck: boolean
+  lastCheckedAt: string | null
+}
+
 export interface AppSettings {
   version: 2
   activeId: string | null
   cfHandle: string | null
   workspaces: WorkspaceRegistryEntry[]
   overlay?: OverlaySettings
+  updates?: UpdateSettings
 }
 
 export type SettingsReadStatus = 'ok' | 'missing' | 'recovered-bak' | 'error'
@@ -42,13 +48,37 @@ export function getSettingsBackupFilePath(userDataDir: string): string {
   return path.join(userDataDir, SETTINGS_BAK_FILENAME)
 }
 
+export function defaultUpdateSettings(): UpdateSettings {
+  return {
+    autoCheck: true,
+    lastCheckedAt: null
+  }
+}
+
+function normalizeUpdateSettings(raw: unknown): UpdateSettings {
+  const defaults = defaultUpdateSettings()
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return defaults
+  }
+  const rec = raw as Record<string, unknown>
+  const autoCheck = typeof rec.autoCheck === 'boolean' ? rec.autoCheck : defaults.autoCheck
+  const lastCheckedAt =
+    typeof rec.lastCheckedAt === 'string' &&
+    rec.lastCheckedAt.trim().length > 0 &&
+    Number.isFinite(Date.parse(rec.lastCheckedAt))
+      ? rec.lastCheckedAt.trim()
+      : null
+  return { autoCheck, lastCheckedAt }
+}
+
 export function emptySettings(): AppSettings {
   return {
     version: 2,
     activeId: null,
     cfHandle: null,
     workspaces: [],
-    overlay: defaultOverlaySettings()
+    overlay: defaultOverlaySettings(),
+    updates: defaultUpdateSettings()
   }
 }
 
@@ -144,7 +174,8 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
       activeId,
       cfHandle: normalizeHandle(record.cfHandle),
       workspaces,
-      overlay: normalizeOverlaySettings(record.overlay)
+      overlay: normalizeOverlaySettings(record.overlay),
+      updates: normalizeUpdateSettings(record.updates)
     }
   }
 
@@ -173,7 +204,8 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
           lastOpenedAt: now
         }
       ],
-      overlay: normalizeOverlaySettings(record.overlay)
+      overlay: normalizeOverlaySettings(record.overlay),
+      updates: normalizeUpdateSettings(record.updates)
     }
   }
 
@@ -183,7 +215,8 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
       activeId: null,
       cfHandle,
       workspaces: [],
-      overlay: normalizeOverlaySettings(record.overlay)
+      overlay: normalizeOverlaySettings(record.overlay),
+      updates: normalizeUpdateSettings(record.updates)
     }
   }
 
@@ -304,7 +337,8 @@ async function writeSettingsInternal(userDataDir: string, settings: AppSettings)
     workspaces: settings.workspaces
       .map((w) => normalizeRegistryEntry(w))
       .filter((w): w is WorkspaceRegistryEntry => w !== null),
-    overlay: normalizeOverlaySettings(settings.overlay)
+    overlay: normalizeOverlaySettings(settings.overlay),
+    updates: normalizeUpdateSettings(settings.updates)
   }
 
   const payload = `${JSON.stringify(normalized, null, 2)}\n`
@@ -448,6 +482,28 @@ export async function updateOverlaySettings(
     }
   })
   return normalizeOverlaySettings(updated.overlay)
+}
+
+export async function readUpdateSettings(userDataDir: string): Promise<UpdateSettings> {
+  const result = await readSettingsSafe(userDataDir)
+  return normalizeUpdateSettings(result.settings.updates)
+}
+
+export async function updateUpdateSettings(
+  userDataDir: string,
+  patch: Partial<UpdateSettings>
+): Promise<UpdateSettings> {
+  const updated = await updateSettings(userDataDir, (current) => {
+    const base = normalizeUpdateSettings(current.updates)
+    return {
+      ...current,
+      updates: normalizeUpdateSettings({
+        autoCheck: patch.autoCheck !== undefined ? patch.autoCheck : base.autoCheck,
+        lastCheckedAt: patch.lastCheckedAt !== undefined ? patch.lastCheckedAt : base.lastCheckedAt
+      })
+    }
+  })
+  return normalizeUpdateSettings(updated.updates)
 }
 
 /**

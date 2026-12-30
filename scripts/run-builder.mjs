@@ -23,8 +23,14 @@ const builderBin = resolve(
 
 const args =
   mode === 'pack'
-    ? ['--win', '--dir', '--config.electronFuses.enableNodeCliInspectArguments=true']
-    : ['--win', 'nsis']
+    ? [
+        '--win',
+        '--dir',
+        '--publish',
+        'never',
+        '--config.electronFuses.enableNodeCliInspectArguments=true'
+      ]
+    : ['--win', 'nsis', '--publish', 'never']
 
 const result = spawnSync(builderBin, args, {
   stdio: 'inherit',

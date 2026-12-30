@@ -67,6 +67,8 @@ import {
   type StorageOverviewPayload,
   type SyncCatalogueResult,
   type SyncSuggestionItem,
+  type UpdateActionResult,
+  type UpdateStatePayload,
   type ValidateRestoreTargetResponse,
   type VerifyHandleResult,
   type WorkspaceScanPayload,
@@ -113,6 +115,7 @@ import {
   validateSessionUpdateQueueRequest,
   validateRestoreSnapshotRequest,
   validateRevealFileRequest,
+  validateSetAutoCheckUpdatesRequest,
   validateSyncCatalogueRequest,
   validateVerifyHandleRequest,
   validateWorkspacePathRequest
@@ -130,6 +133,7 @@ import {
   writeGlobalCfHandle
 } from './settings'
 import type { ShortcutManager } from './shortcutManager'
+import type { UpdaterService } from './updater'
 import {
   ensureWorkspaceRatingFolder,
   scanWorkspaceWithRepoState,
@@ -169,6 +173,7 @@ export interface RegisterIpcDeps {
   isPackaged?: boolean
   getDocumentsDir?: () => string
   showMessageBox?: (options: { title: string; message: string }) => Promise<void>
+  updaterService?: UpdaterService
 }
 
 export function registerIpcHandlers(
@@ -1668,4 +1673,58 @@ export function registerIpcHandlers(
     }
     deps.togglePause?.()
   })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATES_GET_STATE, async (event): Promise<UpdateStatePayload> => {
+    assertMainSender(event.sender.id)
+    if (!deps.updaterService) {
+      return {
+        status: 'idle',
+        currentVersion: app.getVersion(),
+        availableVersion: null,
+        releaseNotes: null,
+        progressPercent: null,
+        lastCheckedAt: null,
+        autoCheck: true,
+        isPackaged: deps.isPackaged ?? app.isPackaged,
+        message: 'Updates work only in the installed app'
+      }
+    }
+    return deps.updaterService.loadState()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATES_CHECK, async (event): Promise<UpdateStatePayload> => {
+    assertMainSender(event.sender.id)
+    if (!deps.updaterService) {
+      throw new Error('Updater service is not available.')
+    }
+    return deps.updaterService.checkForUpdates({ silent: false })
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATES_DOWNLOAD, async (event): Promise<UpdateActionResult> => {
+    assertMainSender(event.sender.id)
+    if (!deps.updaterService) {
+      throw new Error('Updater service is not available.')
+    }
+    return deps.updaterService.downloadUpdate()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATES_INSTALL, async (event): Promise<UpdateActionResult> => {
+    assertMainSender(event.sender.id)
+    if (!deps.updaterService) {
+      throw new Error('Updater service is not available.')
+    }
+    return deps.updaterService.installUpdate()
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATES_SET_AUTO_CHECK,
+    async (event, rawPayload: unknown): Promise<UpdateStatePayload> => {
+      assertMainSender(event.sender.id)
+      const { autoCheck } = validateSetAutoCheckUpdatesRequest(rawPayload)
+      if (!deps.updaterService) {
+        throw new Error('Updater service is not available.')
+      }
+      return deps.updaterService.setAutoCheck(autoCheck)
+    }
+  )
 }

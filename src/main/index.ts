@@ -11,6 +11,7 @@ import { shouldQuitOnMainWindowClose } from './quitPolicy'
 import { flushSettingsWrites, readOverlaySettings } from './settings'
 import { ShortcutManager } from './shortcutManager'
 import { enforceSingleInstance } from './singleInstance'
+import { UpdaterService } from './updater'
 import { APP_USER_DATA_DIR_NAME, resolveUserDataPath } from './userDataPath'
 import { applyPackagedWindowHardening } from './windowHardening'
 import { WorkspaceDbManager } from './workspaceDbManager'
@@ -19,6 +20,37 @@ let workspaceDbManager: WorkspaceDbManager | null = null
 let mainWindowRef: BrowserWindow | null = null
 let overlayManager: OverlayManager | null = null
 let shortcutManager: ShortcutManager | null = null
+let updaterService: UpdaterService | null = null
+let isFlushedForQuit = false
+let quitFlushPromise: Promise<void> | null = null
+
+async function flushAndCloseForQuit(): Promise<void> {
+  if (isFlushedForQuit) {
+    return
+  }
+  if (quitFlushPromise) {
+    await quitFlushPromise
+    return
+  }
+  quitFlushPromise = (async () => {
+    shortcutManager?.unregister()
+    overlayManager?.destroy()
+    workspaceDbManager?.getSessionManager().flushFinalHeartbeat()
+    workspaceDbManager?.getSessionManager().stop()
+    try {
+      await flushSettingsWrites()
+    } catch {
+      // Best-effort flush on quit.
+    }
+    try {
+      await workspaceDbManager?.closeAsync()
+    } catch {
+      // Best-effort DB close on quit.
+    }
+    isFlushedForQuit = true
+  })()
+  await quitFlushPromise
+}
 
 // Pin app name and userData so dev and packaged builds share %APPDATA%\codeforces-companion.
 // COMPANION_USER_DATA remains the sole override for isolated tests and smoke runs.
@@ -217,6 +249,32 @@ if (gotSingleInstanceLock) {
 
     await workspaceDbManager.initializeOnStartup()
 
+    updaterService = new UpdaterService({
+      userDataDir,
+      currentVersion: app.getVersion(),
+      isPackaged: app.isPackaged,
+      getCurrentSession: () => {
+        if (!workspaceDbManager?.getDbContext()?.db.isOpen) {
+          return null
+        }
+        return workspaceDbManager.getSessionManager().getCurrent()
+      },
+      hasOpenDatabase: () => Boolean(workspaceDbManager?.getDbContext()?.db.isOpen),
+      createPreUpdateSnapshot: async () => {
+        if (!workspaceDbManager?.getDbContext()?.db.isOpen) {
+          return true
+        }
+        const snap = await workspaceDbManager.createSafetySnapshot('pre-update')
+        return snap !== null
+      },
+      prepareForInstallQuit: flushAndCloseForQuit,
+      onStateChange: (state) => {
+        if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+          mainWindowRef.webContents.send(IPC_CHANNELS.UPDATES_STATE_CHANGED, state)
+        }
+      }
+    })
+
     const overlaySettings = await readOverlaySettings(userDataDir)
     shortcutManager.apply(overlaySettings.pauseShortcut)
     overlayManager.setInitialSettings(overlaySettings)
@@ -224,6 +282,7 @@ if (gotSingleInstanceLock) {
     registerIpcHandlers(workspaceDbManager, {
       overlayManager,
       shortcutManager,
+      updaterService,
       openMainWindow: openOrFocusMainWindow,
       togglePause: () => {
         handleTogglePause()
@@ -249,6 +308,9 @@ if (gotSingleInstanceLock) {
 
     createWindow()
 
+    // Non-blocking startup auto-check (throttled to 24h, silent on failure, no-op in dev).
+    void updaterService.maybeAutoCheckOnStartup()
+
     app.on('activate', () => {
       if (!mainWindowRef || mainWindowRef.isDestroyed()) {
         createWindow()
@@ -257,34 +319,19 @@ if (gotSingleInstanceLock) {
   })
 }
 
-let isFlushedForQuit = false
-
 app.on('before-quit', (event) => {
   if (isFlushedForQuit) {
     return
   }
   event.preventDefault()
-  void (async () => {
-    shortcutManager?.unregister()
-    overlayManager?.destroy()
-    workspaceDbManager?.getSessionManager().flushFinalHeartbeat()
-    workspaceDbManager?.getSessionManager().stop()
-    try {
-      await flushSettingsWrites()
-    } catch {
-      // Best-effort flush on quit.
-    }
-    try {
-      await workspaceDbManager?.closeAsync()
-    } catch {
-      // Best-effort DB close on quit.
-    }
-    isFlushedForQuit = true
+  void flushAndCloseForQuit().then(() => {
     app.quit()
-  })()
+  })
 })
 
 app.on('will-quit', () => {
+  updaterService?.dispose()
+  updaterService = null
   shortcutManager?.unregister()
   globalShortcut.unregisterAll()
   shortcutManager = null

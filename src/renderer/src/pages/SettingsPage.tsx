@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/ipc'
 import { StorageAndDataSection } from '../components/StorageAndDataSection'
 import { SuggestedCommitMessage } from '../components/SuggestedCommitMessage'
+import { UpdatesCard } from '../components/UpdatesCard'
 import type { ThemePreference } from '../theme'
 
 interface SettingsPageProps {
@@ -1191,6 +1192,8 @@ export function SettingsPage({
             Verify IPC
           </button>
         </div>
+
+        <UpdatesCard />
 
         <div className="settings-card" aria-label="Reports settings">
           <div className="settings-row">

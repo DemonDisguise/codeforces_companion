@@ -40,6 +40,7 @@ import {
   type RestoreSnapshotRequest,
   type RevealBackupRequest,
   type RevealFileRequest,
+  type SetAutoCheckUpdatesRequest,
   type SessionEditSegmentRequest,
   type SessionIdRequest,
   type SessionRecordOutcomeRequest,
@@ -48,6 +49,7 @@ import {
   type SessionStartRequest,
   type SessionUpdateQueueRequest,
   type SyncCatalogueRequest,
+  type UpdateStatePayload,
   type ValidateRestoreTargetRequest,
   type VerifyHandleRequest,
   type WorkspacePathRequest
@@ -216,7 +218,22 @@ const companionApi: CompanionApi = {
   getAnalyticsSummary: () => ipcRenderer.invoke(IPC_CHANNELS.ANALYTICS_GET_SUMMARY),
   getReportsPrefs: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_REPORTS_PREFS),
   setReportsPrefs: (payload: ReportsPrefsPatch) =>
-    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_REPORTS_PREFS, payload)
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_REPORTS_PREFS, payload),
+  getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_GET_STATE),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_CHECK),
+  downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_DOWNLOAD),
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_INSTALL),
+  setAutoCheckUpdates: (payload: SetAutoCheckUpdatesRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATES_SET_AUTO_CHECK, payload),
+  onUpdateStateChanged: (listener: (state: UpdateStatePayload) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: UpdateStatePayload): void => {
+      listener(state)
+    }
+    ipcRenderer.on(IPC_CHANNELS.UPDATES_STATE_CHANGED, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.UPDATES_STATE_CHANGED, handler)
+    }
+  }
 }
 
 if (process.contextIsolated) {

@@ -2,6 +2,10 @@
 
 A calm, local-first Windows desktop companion for practicing Codeforces problems in your existing folder structure.
 
+> **Unofficial.** Codeforces Companion is an independent personal project and is not affiliated with, endorsed by, or sponsored by Codeforces. It never submits code and never edits your solution files. All practice data stays on your computer.
+>
+> License: [MIT](LICENSE).
+
 ## Recommended IDE Setup
 
 - [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)

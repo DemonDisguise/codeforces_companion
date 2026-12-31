@@ -12,6 +12,7 @@ import {
   DEV_MODE_UPDATE_MESSAGE,
   formatUpdaterError,
   getInstallBlockReason,
+  resolveElectronUpdaterProvider,
   sanitizeReleaseNotesToPlainText,
   UpdaterService,
   type UpdaterProvider,
@@ -87,6 +88,40 @@ afterEach(async () => {
 })
 
 describe('updater helpers', () => {
+  it('resolves autoUpdater from named export, default CJS wrapper, and throws on missing', async () => {
+    const namedProvider = new FakeUpdaterProvider()
+    expect(resolveElectronUpdaterProvider({ autoUpdater: namedProvider })).toBe(namedProvider)
+
+    const defaultProvider = new FakeUpdaterProvider()
+    expect(resolveElectronUpdaterProvider({ default: { autoUpdater: defaultProvider } })).toBe(
+      defaultProvider
+    )
+
+    expect(() => resolveElectronUpdaterProvider({})).toThrow(
+      'electron-updater did not expose autoUpdater'
+    )
+
+    // Verify UpdaterService still sets autoDownload = false and autoInstallOnAppQuit = false
+    // when resolving through the default CJS wrapper shape.
+    const userDataDir = await createTempUserData()
+    const cjsWrapped = new FakeUpdaterProvider()
+    expect(cjsWrapped.autoDownload).toBe(true)
+    expect(cjsWrapped.autoInstallOnAppQuit).toBe(true)
+    cjsWrapped.onCheckImpl = async () => {
+      cjsWrapped.emit('update-not-available', { version: '0.1.0' })
+    }
+    const service = new UpdaterService({
+      userDataDir,
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      providerFactory: async () =>
+        resolveElectronUpdaterProvider({ default: { autoUpdater: cjsWrapped } })
+    })
+    await service.checkForUpdates()
+    expect(cjsWrapped.autoDownload).toBe(false)
+    expect(cjsWrapped.autoInstallOnAppQuit).toBe(false)
+  })
+
   it('sanitizes HTML release notes to safe plain text', () => {
     const raw =
       '<h2>What changed</h2><script>alert(1)</script><p>Added <b>updater</b> &amp; fixed bugs.</p><ul><li>Item 1</li><li>Item 2</li></ul><br/>Done.'

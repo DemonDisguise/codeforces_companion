@@ -3,10 +3,14 @@ import * as fsPromises from 'fs/promises'
 import { isAbsolute, resolve } from 'path'
 import { CfApiClient, CfApiError, formatCfApiError } from '../api'
 import {
+  createEmptyAnalyticsOverview,
   ensureEmptyTodoFile,
   formatSuggestedCommitMessage,
+  getIgnoredFoldersSignature,
   isOneDrivePath,
   isPathInsideWorkspace,
+  isValidRating,
+  parseCodeforcesId,
   scanWorkspace,
   toLocalDateKey
 } from '../core'
@@ -16,6 +20,7 @@ import {
   buildDailyReportDataFromDb,
   commitWorkspaceImport,
   dismissAttemptedProblem,
+  getAnalyticsOverview,
   getAnalyticsSummary,
   getDashboardSummary,
   getWorkspaceSyncSuggestions,
@@ -30,6 +35,7 @@ import {
   type ApplyGitignoreResult,
   type ApplySyncSuggestionsBatchResponse,
   type AppInfo,
+  type CatalogueLookupResult,
   type CatalogueSearchItem,
   type CatalogueStatusPayload,
   type CfAccountStatusPayload,
@@ -70,6 +76,7 @@ import {
   type SyncSuggestionItem,
   type UpdateActionResult,
   type UpdateStatePayload,
+  validateAnalyticsRange,
   type ValidateRestoreTargetResponse,
   type VerifyHandleResult,
   type WorkspaceScanPayload,
@@ -78,6 +85,7 @@ import {
   validateApplyGitignoreRequest,
   validateApplySyncSuggestionsBatchRequest,
   validateAttemptHistoryRequest,
+  validateCatalogueLookupRequest,
   validateCatalogueSearchRequest,
   validateClassifyPreviewRequest,
   validateClassifyProblemRequest,
@@ -87,6 +95,7 @@ import {
   validateCopyCommitMessageRequest,
   validateDeleteAllDataRequest,
   validateDismissAttemptedRequest,
+  validateDismissIgnoredFoldersNoticeRequest,
   validateEnsureTodoFileRequest,
   validateExportDataRequest,
   validateIgnoreSyncSuggestionRequest,
@@ -129,8 +138,10 @@ import { isIpcSenderAuthorized } from './overlaySender'
 import { StorageService } from './storageService'
 import {
   readGlobalCfHandle,
+  readIgnoredFoldersDismissedSignature,
   readOneDriveNoticeDismissed,
   readOverlaySettings,
+  setIgnoredFoldersDismissedSignature,
   setOneDriveNoticeDismissed,
   updateOverlaySettings,
   writeGlobalCfHandle
@@ -1422,6 +1433,18 @@ export function registerIpcHandlers(
     return getAnalyticsSummary(dbContext, { cfHandle })
   })
 
+  ipcMain.handle(IPC_CHANNELS.ANALYTICS_GET_OVERVIEW, async (event, rawRange: unknown) => {
+    assertMainSender(event.sender.id)
+    const range = validateAnalyticsRange(rawRange)
+    const dbContext = workspaceDbManager.getDbContext()
+    const userDataDir = app.getPath('userData')
+    const cfHandle = await readGlobalCfHandle(userDataDir)
+    if (!dbContext || !dbContext.db.isOpen) {
+      return createEmptyAnalyticsOverview(range, cfHandle)
+    }
+    return getAnalyticsOverview(dbContext, { range, cfHandle })
+  })
+
   ipcMain.handle(IPC_CHANNELS.REPORTS_REBUILD_ALL, async () => {
     return workspaceDbManager.getReportService().rebuildAll()
   })
@@ -1520,7 +1543,12 @@ export function registerIpcHandlers(
           error: 'Workspace folder is not configured.'
         }
       }
-      if (problem.contestId === null || problem.idx === null || problem.groupRating === null) {
+      if (
+        problem.contestId === null ||
+        problem.idx === null ||
+        problem.groupRating === null ||
+        !isValidRating(problem.groupRating)
+      ) {
         return {
           ok: false,
           relPath: null,
@@ -1529,7 +1557,8 @@ export function registerIpcHandlers(
           reusedExisting: false,
           skippedReason: null,
           problem: null,
-          error: 'Cannot create a file because this problem is missing its ID or rating.'
+          error:
+            'Cannot create a file because this problem is missing a valid rating folder (r_800 to r_3500 in steps of 100).'
         }
       }
 
@@ -1702,6 +1731,94 @@ export function registerIpcHandlers(
       dismissed
     }
   })
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_IGNORED_FOLDERS_NOTICE, async (event) => {
+    assertMainSender(event.sender.id)
+    const ignoredFolders = workspaceDbManager.getReconcileManager()?.getIgnoredRatingFolders() ?? []
+    const signature = getIgnoredFoldersSignature(ignoredFolders)
+    const dismissedSig = await readIgnoredFoldersDismissedSignature(app.getPath('userData'))
+    return {
+      ignoredFolders,
+      signature,
+      dismissed: ignoredFolders.length > 0 && dismissedSig === signature
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.SETTINGS_DISMISS_IGNORED_FOLDERS_NOTICE,
+    async (event, rawPayload: unknown) => {
+      assertMainSender(event.sender.id)
+      const { signature } = validateDismissIgnoredFoldersNoticeRequest(rawPayload)
+      const ignoredFolders =
+        workspaceDbManager.getReconcileManager()?.getIgnoredRatingFolders() ?? []
+      const currentSig = getIgnoredFoldersSignature(ignoredFolders)
+      const savedSig = await setIgnoredFoldersDismissedSignature(app.getPath('userData'), signature)
+      return {
+        ignoredFolders,
+        signature: currentSig,
+        dismissed: ignoredFolders.length > 0 && savedSig === currentSig
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.CATALOGUE_LOOKUP,
+    async (event, rawPayload: unknown): Promise<CatalogueLookupResult> => {
+      assertMainSender(event.sender.id)
+      const { problemId } = validateCatalogueLookupRequest(rawPayload)
+      const parsed = parseCodeforcesId(problemId)
+      if (!parsed) {
+        return {
+          status: 'invalid_id',
+          message: `Invalid Codeforces problem ID "${problemId}". Use a format like 1367B or 1367A1.`
+        }
+      }
+
+      const dbContext = workspaceDbManager.getDbContext()
+      if (!dbContext) {
+        return {
+          status: 'catalogue_empty',
+          displayId: parsed.displayId,
+          message:
+            "Couldn't verify yet because the problem list hasn't been downloaded. Sync updates the list."
+        }
+      }
+
+      const meta = dbContext.catalogue.getMeta()
+      const totalCount = dbContext.catalogue.count()
+      if (!meta || totalCount === 0) {
+        return {
+          status: 'catalogue_empty',
+          displayId: parsed.displayId,
+          message:
+            "Couldn't verify yet because the problem list hasn't been downloaded. Sync updates the list."
+        }
+      }
+
+      const entry = dbContext.catalogue.findByContestAndIndex(parsed.contestId, parsed.problemIndex)
+      if (entry) {
+        return {
+          status: 'found',
+          displayId: parsed.displayId,
+          entry: {
+            contestId: entry.contestId,
+            problemIndex: entry.problemIndex,
+            name: entry.name,
+            rating: entry.rating,
+            tags: entry.tags
+          }
+        }
+      }
+
+      const lastUpdated = meta.fetchedAt ? meta.fetchedAt.slice(0, 10) : 'unknown date'
+      return {
+        status: 'not_found',
+        displayId: parsed.displayId,
+        lastUpdated: meta.fetchedAt,
+        message: `Problem ${parsed.displayId} was not found in the cached Codeforces problem list (last updated ${lastUpdated}).`
+      }
+    }
+  )
 
   ipcMain.handle(IPC_CHANNELS.UPDATES_GET_STATE, async (event): Promise<UpdateStatePayload> => {
     assertMainSender(event.sender.id)

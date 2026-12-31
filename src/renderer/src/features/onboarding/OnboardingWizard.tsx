@@ -101,6 +101,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps): React.J
       setScanPayload(null)
       setScanError(null)
       setDecisions({})
+      void runScan(result.path)
     } catch (err) {
       setPickError(err instanceof Error ? err.message : 'Failed to open folder picker.')
     }
@@ -196,8 +197,8 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps): React.J
               Expected layout: <code>&lt;workspace&gt;/r_800/</code> (solved files at the rating
               root), <code>r_800/todo</code>, <code>r_800/attempted</code>, <code>r_800/later</code>
               ; <code>edu</code>, <code>reports</code>, <code>.git</code>, and{' '}
-              <code>node_modules</code> are ignored; rating folders must match <code>r_NNN</code>{' '}
-              (3–4 digits).
+              <code>node_modules</code> are ignored. Tracked folders are <code>r_800</code> to{' '}
+              <code>r_3500</code> in steps of 100.
             </p>
 
             <div className="workspace-picker-box">
@@ -220,6 +221,29 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps): React.J
 
             {selectedPath ? (
               <p className="status-message status-message--ok">Folder exists and is readable.</p>
+            ) : null}
+
+            {selectedPath && scanning ? (
+              <p className="empty-panel-note">Checking folders...</p>
+            ) : null}
+
+            {selectedPath && scanPayload ? (
+              <div style={{ marginTop: 8 }}>
+                <p className="empty-panel-note">
+                  Valid folders found:{' '}
+                  {scanPayload.scan.ratingFolders.length > 0
+                    ? scanPayload.scan.ratingFolders.map((f) => f.name).join(', ')
+                    : 'None'}
+                </p>
+                {scanPayload.scan.ignoredRatingFolders.length > 0 ? (
+                  <p className="empty-panel-note">
+                    Ignored {scanPayload.scan.ignoredRatingFolders.length}{' '}
+                    {scanPayload.scan.ignoredRatingFolders.length === 1 ? 'folder' : 'folders'}:{' '}
+                    {scanPayload.scan.ignoredRatingFolders.join(', ')}. Tracked folders are r_800 to
+                    r_3500 in steps of 100.
+                  </p>
+                ) : null}
+              </div>
             ) : null}
 
             <div className="wizard-actions">
@@ -307,9 +331,12 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps): React.J
               </div>
             ) : null}
 
-            {scanPayload && scanPayload.scan.ignoredEntries.length > 0 ? (
+            {scanPayload && scanPayload.scan.ignoredRatingFolders.length > 0 ? (
               <p className="empty-panel-note">
-                Ignored root entries: {scanPayload.scan.ignoredEntries.join(', ')}
+                Ignored {scanPayload.scan.ignoredRatingFolders.length}{' '}
+                {scanPayload.scan.ignoredRatingFolders.length === 1 ? 'folder' : 'folders'}:{' '}
+                {scanPayload.scan.ignoredRatingFolders.join(', ')}. Tracked folders are r_800 to
+                r_3500 in steps of 100.
               </p>
             ) : null}
 

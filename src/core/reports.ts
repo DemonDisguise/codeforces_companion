@@ -1,4 +1,4 @@
-import { parseRatingFolderName } from './ratingFolder'
+import { isIgnoredRatingLikeFolder, isValidRating, parseRatingFolder } from './ratingFolder'
 import {
   computeActiveTimeForLocalDate,
   getSystemTimeZone,
@@ -82,10 +82,10 @@ export function validateReportsFolderName(raw: unknown): FolderValidationResult 
   if (FORBIDDEN_REPORT_FOLDERS.has(lower)) {
     return { ok: false, error: `"${folderName}" cannot be used as the reports folder.` }
   }
-  if (parseRatingFolderName(folderName) !== null) {
+  if (parseRatingFolder(folderName) !== null || isIgnoredRatingLikeFolder(folderName)) {
     return {
       ok: false,
-      error: `"${folderName}" matches a rating folder name (r_NNN) and cannot be used.`
+      error: `"${folderName}" starts with r_ and cannot be used as the reports folder.`
     }
   }
   return { ok: true, folderName }
@@ -225,7 +225,7 @@ function formatDisplayId(meta: ReportProblemMetadata | undefined, problemId: num
 
 function getEffectiveProblemRating(meta: ReportProblemMetadata | undefined): number | null {
   if (!meta) return null
-  if (typeof meta.groupRating === 'number' && Number.isFinite(meta.groupRating)) {
+  if (typeof meta.groupRating === 'number' && isValidRating(meta.groupRating)) {
     return meta.groupRating
   }
   if (typeof meta.catalogueRating === 'number' && Number.isFinite(meta.catalogueRating)) {

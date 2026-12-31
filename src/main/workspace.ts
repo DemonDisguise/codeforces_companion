@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { access, lstat, mkdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { isPathInsideWorkspace, parseRatingFolderName, scanWorkspace } from '../core'
+import { isPathInsideWorkspace, parseRatingFolder, scanWorkspace } from '../core'
 import type { WorkspaceScanPayload } from '../shared/ipc'
 
 export type WorkspaceValidationResult = { ok: true; path: string } | { ok: false; reason: string }
@@ -105,8 +105,8 @@ export async function ensureWorkspaceRatingFolder(
   }
 
   const ratingFolderName = `r_${groupRating}`
-  if (parseRatingFolderName(ratingFolderName) === null) {
-    throw new Error('Choose a valid rating folder between 800 and 3500.')
+  if (parseRatingFolder(ratingFolderName) === null) {
+    throw new Error('Choose a valid rating folder between r_800 and r_3500 in steps of 100.')
   }
 
   const workspaceRealPath = await realpath(validation.path)

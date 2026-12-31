@@ -26,6 +26,7 @@ export interface AppSettings {
   overlay?: OverlaySettings
   updates?: UpdateSettings
   oneDriveNoticeDismissed?: boolean
+  ignoredFoldersDismissedSignature?: string | null
 }
 
 export type SettingsReadStatus = 'ok' | 'missing' | 'recovered-bak' | 'error'
@@ -80,7 +81,8 @@ export function emptySettings(): AppSettings {
     workspaces: [],
     overlay: defaultOverlaySettings(),
     updates: defaultUpdateSettings(),
-    oneDriveNoticeDismissed: false
+    oneDriveNoticeDismissed: false,
+    ignoredFoldersDismissedSignature: null
   }
 }
 
@@ -178,7 +180,12 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
       workspaces,
       overlay: normalizeOverlaySettings(record.overlay),
       updates: normalizeUpdateSettings(record.updates),
-      oneDriveNoticeDismissed: record.oneDriveNoticeDismissed === true
+      oneDriveNoticeDismissed: record.oneDriveNoticeDismissed === true,
+      ignoredFoldersDismissedSignature:
+        typeof record.ignoredFoldersDismissedSignature === 'string' &&
+        record.ignoredFoldersDismissedSignature.length > 0
+          ? record.ignoredFoldersDismissedSignature
+          : null
     }
   }
 
@@ -342,7 +349,12 @@ async function writeSettingsInternal(userDataDir: string, settings: AppSettings)
       .filter((w): w is WorkspaceRegistryEntry => w !== null),
     overlay: normalizeOverlaySettings(settings.overlay),
     updates: normalizeUpdateSettings(settings.updates),
-    oneDriveNoticeDismissed: settings.oneDriveNoticeDismissed === true
+    oneDriveNoticeDismissed: settings.oneDriveNoticeDismissed === true,
+    ignoredFoldersDismissedSignature:
+      typeof settings.ignoredFoldersDismissedSignature === 'string' &&
+      settings.ignoredFoldersDismissedSignature.length > 0
+        ? settings.ignoredFoldersDismissedSignature
+        : null
   }
 
   const payload = `${JSON.stringify(normalized, null, 2)}\n`
@@ -524,6 +536,24 @@ export async function setOneDriveNoticeDismissed(
     oneDriveNoticeDismissed: dismissed
   }))
   return updated.oneDriveNoticeDismissed === true
+}
+
+export async function readIgnoredFoldersDismissedSignature(
+  userDataDir: string
+): Promise<string | null> {
+  const result = await readSettingsSafe(userDataDir)
+  return result.settings.ignoredFoldersDismissedSignature ?? null
+}
+
+export async function setIgnoredFoldersDismissedSignature(
+  userDataDir: string,
+  signature: string | null
+): Promise<string | null> {
+  const updated = await updateSettings(userDataDir, (current) => ({
+    ...current,
+    ignoredFoldersDismissedSignature: signature
+  }))
+  return updated.ignoredFoldersDismissedSignature ?? null
 }
 
 /**

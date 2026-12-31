@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 import { constants as fsConstants } from 'fs'
 import * as fsPromises from 'fs/promises'
 import { isAbsolute, join, posix, relative, resolve } from 'path'
-import { parseRatingFolderName } from './ratingFolder'
+import { isValidRating, parseRatingFolder } from './ratingFolder'
 
 export type MoveTargetStatus = 'todo' | 'attempted' | 'later' | 'solved'
 
@@ -234,19 +234,25 @@ export function computeTargetRelPath(
 
   const fileName = posix.basename(validatedSource.normalizedRelPath)
   let ratingFolderName: string | null = null
-  if (groupRating !== null && Number.isInteger(groupRating)) {
+  if (groupRating !== null) {
+    if (!isValidRating(groupRating)) {
+      return {
+        ok: false,
+        error: `Cannot move into invalid rating folder r_${String(groupRating)}. Tracked folders are r_800 to r_3500 in steps of 100.`
+      }
+    }
     ratingFolderName = `r_${groupRating}`
   } else {
     const firstSegment = validatedSource.segments[0]
-    if (firstSegment && parseRatingFolderName(firstSegment) !== null) {
+    if (firstSegment && parseRatingFolder(firstSegment) !== null) {
       ratingFolderName = firstSegment
     }
   }
 
-  if (!ratingFolderName) {
+  if (!ratingFolderName || parseRatingFolder(ratingFolderName) === null) {
     return {
       ok: false,
-      error: 'Cannot determine a target rating folder for this problem.'
+      error: 'Cannot determine a valid target rating folder (r_800 to r_3500 in steps of 100).'
     }
   }
 

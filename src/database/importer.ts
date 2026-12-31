@@ -1,5 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { parseCodeforcesId, type WorkspaceScanResult } from '../core'
+import {
+  getIgnoredFolderLabel,
+  isTrackedProblemRow,
+  isValidRating,
+  parseCodeforcesId,
+  type WorkspaceScanResult
+} from '../core'
 import {
   getAllowedImportStatuses,
   type CommitImportResult,
@@ -139,13 +145,19 @@ export function addTodoProblem(input: AddTodoProblemInput): ProblemListItem {
     )
   }
 
-  if (!Number.isInteger(groupRating) || groupRating < 800 || groupRating > 3500) {
-    throw new Error('Choose a valid rating folder between 800 and 3500.')
+  if (!isValidRating(groupRating)) {
+    throw new Error('Choose a valid rating folder between r_800 and r_3500 in steps of 100.')
   }
 
   return withTransaction(db, () => {
     const existing = problemsRepo.findByKey(parsed.canonicalKey)
     if (existing) {
+      if (!isTrackedProblemRow(existing.groupRating, existing.relPath)) {
+        const folderLabel = getIgnoredFolderLabel(existing.groupRating, existing.relPath)
+        throw new Error(
+          `${parsed.displayId} already exists from an ignored folder (${folderLabel}). Move its file into a valid rating folder (r_800 to r_3500) and accept it in Review to bring it back.`
+        )
+      }
       throw new Error(
         `Problem ${parsed.displayId} is already in your library (status: ${existing.status}).`
       )

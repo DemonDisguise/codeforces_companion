@@ -56,6 +56,7 @@ export class ReconcileManager {
   private readonly dbContext: DatabaseContext
   private readonly throttleMs: number
   private lastItems: ReconcileItem[] = []
+  private lastIgnoredRatingFolders: string[] = []
   private readonly ignoredItemIds = new Set<string>()
   private lastCheckedAtMs = 0
   private lastCheckedAtIso: string | null = null
@@ -76,6 +77,7 @@ export class ReconcileManager {
     this.disposed = true
     this.generation += 1
     this.lastItems = []
+    this.lastIgnoredRatingFolders = []
     this.ignoredItemIds.clear()
     this.lastCheckedAtMs = 0
     this.lastCheckedAtIso = null
@@ -95,6 +97,10 @@ export class ReconcileManager {
       operationJournalRepo: this.dbContext.operationJournal,
       workspacePath
     }
+  }
+
+  getIgnoredRatingFolders(): string[] {
+    return [...this.lastIgnoredRatingFolders]
   }
 
   getState(): ReconcileStatePayload {
@@ -172,6 +178,8 @@ export class ReconcileManager {
     if (this.disposed || runGeneration !== this.generation) {
       return null
     }
+
+    this.lastIgnoredRatingFolders = [...scan.ignoredRatingFolders]
 
     const totalProblemsInDb = this.dbContext.problems.getLibrary({}).counts.all
     const meta = readDatabaseMeta(this.dbContext.db)

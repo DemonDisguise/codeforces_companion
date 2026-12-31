@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   buildCodeforcesProblemUrl,
+  isValidRating,
   type PracticeSessionSnapshot,
   type ProblemAttemptHistorySummary,
   type SessionOutcome
@@ -106,6 +107,11 @@ export function PracticePage({
   const [addIdInput, setAddIdInput] = useState('')
   const [addRatingInput, setAddRatingInput] = useState('')
   const [addBusy, setAddBusy] = useState(false)
+  const [pendingVerifyWarning, setPendingVerifyWarning] = useState<{
+    problemId: string
+    groupRating: number
+    message: string
+  } | null>(null)
   const [pendingFolderConfirm, setPendingFolderConfirm] = useState<{
     problemId: string
     groupRating: number
@@ -305,15 +311,18 @@ export function PracticePage({
     [inSessionView, onSessionChange, session]
   )
 
-  const handleAddById = async (confirmCreateRatingFolder = false): Promise<void> => {
+  const handleAddById = async (
+    confirmCreateRatingFolder = false,
+    skipVerify = false
+  ): Promise<void> => {
     const trimmedId = addIdInput.trim()
     const parsedRating = Number.parseInt(addRatingInput.trim(), 10)
     if (!trimmedId) {
       setError('Enter a Codeforces problem ID (for example 1367B).')
       return
     }
-    if (!Number.isInteger(parsedRating) || parsedRating <= 0) {
-      setError('Enter a valid rating (for example 1000).')
+    if (!isValidRating(parsedRating)) {
+      setError('Enter a valid rating folder between 800 and 3500 in steps of 100.')
       return
     }
 
@@ -328,22 +337,46 @@ export function PracticePage({
         await addProblemToQueue(existing.id)
         setAddIdInput('')
         setPendingFolderConfirm(null)
+        setPendingVerifyWarning(null)
         return
       }
+
+      let effectiveRating = parsedRating
+      if (!skipVerify && !confirmCreateRatingFolder) {
+        const lookup = await window.companion.lookupCatalogueProblem({ problemId: trimmedId })
+        if (lookup.status === 'invalid_id') {
+          setError(lookup.message)
+          return
+        }
+        if (lookup.status === 'not_found' || lookup.status === 'catalogue_empty') {
+          setPendingVerifyWarning({
+            problemId: trimmedId,
+            groupRating: parsedRating,
+            message: lookup.message
+          })
+          return
+        }
+        if (lookup.entry.rating !== null && isValidRating(lookup.entry.rating)) {
+          effectiveRating = lookup.entry.rating
+          setAddRatingInput(String(effectiveRating))
+        }
+      }
+
       const res = await window.companion.addProblem({
         problemId: trimmedId,
-        groupRating: parsedRating,
+        groupRating: effectiveRating,
         confirmCreateRatingFolder
       })
       if (res.needsRatingFolderConfirm) {
         setPendingFolderConfirm({
           problemId: trimmedId,
-          groupRating: parsedRating,
+          groupRating: effectiveRating,
           ratingFolderName: res.ratingFolderName
         })
         return
       }
       setPendingFolderConfirm(null)
+      setPendingVerifyWarning(null)
       if (res.problem) {
         await loadProblems()
         onProblemsChanged()
@@ -1345,6 +1378,33 @@ export function PracticePage({
                   {addBusy ? 'Adding...' : 'Add to queue'}
                 </button>
               </div>
+              {pendingVerifyWarning ? (
+                <div
+                  className="classify-alert classify-alert--warning"
+                  role="alert"
+                  style={{ marginTop: 8 }}
+                >
+                  <div>{pendingVerifyWarning.message}</div>
+                  <div className="settings-actions" style={{ marginTop: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn--small btn--primary"
+                      disabled={addBusy}
+                      onClick={() => void handleAddById(false, true)}
+                    >
+                      Add anyway
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--small"
+                      disabled={addBusy}
+                      onClick={() => setPendingVerifyWarning(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {pendingFolderConfirm ? (
                 <div className="classify-alert classify-alert--warning" style={{ marginTop: 8 }}>
                   <span>

@@ -42,13 +42,34 @@ export interface UpdaterProvider {
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void
 }
 
+export interface ElectronUpdaterModuleShape {
+  autoUpdater?: unknown
+  default?: {
+    autoUpdater?: unknown
+  } | null
+}
+
+/**
+ * Resolves `autoUpdater` from either a named ESM export or a CommonJS `.default` wrapper.
+ * Throws a clear error if neither shape provides it.
+ */
+export function resolveElectronUpdaterProvider(mod: unknown): UpdaterProvider {
+  const candidate =
+    typeof mod === 'object' && mod !== null ? (mod as ElectronUpdaterModuleShape) : null
+  const updater = candidate?.autoUpdater ?? candidate?.default?.autoUpdater
+  if (!updater || typeof updater !== 'object') {
+    throw new Error('electron-updater did not expose autoUpdater')
+  }
+  return updater as UpdaterProvider
+}
+
 /**
  * Lazily imports `electron-updater` only when actually needed in a packaged build,
  * so dev mode and unit tests never load it.
  */
 export async function loadElectronUpdaterProvider(): Promise<UpdaterProvider> {
   const mod = await import('electron-updater')
-  return mod.autoUpdater as unknown as UpdaterProvider
+  return resolveElectronUpdaterProvider(mod)
 }
 
 function decodeBasicHtmlEntities(input: string): string {

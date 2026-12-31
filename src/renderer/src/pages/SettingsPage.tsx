@@ -86,6 +86,7 @@ export function SettingsPage({
   const [reportsFormError, setReportsFormError] = useState<string | null>(null)
   const [reportsNotice, setReportsNotice] = useState<string | null>(null)
   const [reportsBusy, setReportsBusy] = useState(false)
+  const [ignoredRatingFolders, setIgnoredRatingFolders] = useState<string[]>([])
 
   useEffect(() => {
     let active = true
@@ -136,6 +137,21 @@ export function SettingsPage({
       setGitLoading(false)
     }
   }, [syncSelectedFromStatus])
+
+  useEffect(() => {
+    let active = true
+    window.companion
+      .getIgnoredFoldersNotice()
+      .then((res) => {
+        if (active) setIgnoredRatingFolders(res.ignoredFolders)
+      })
+      .catch(() => {
+        if (active) setIgnoredRatingFolders([])
+      })
+    return () => {
+      active = false
+    }
+  }, [workspacePath])
 
   useEffect(() => {
     let active = true
@@ -226,6 +242,7 @@ export function SettingsPage({
       const result = await window.companion.runReconcile({ clearIgnored: true })
       setScanPayload(result.scanPayload)
       setScanChanges(result.changesSinceLastScan)
+      setIgnoredRatingFolders(result.scanPayload.scan.ignoredRatingFolders)
       onReconcileUpdated?.(result.state)
       await loadGitStatus()
     } catch (err) {
@@ -458,8 +475,21 @@ export function SettingsPage({
             Expected layout: <code>&lt;workspace&gt;/r_800/</code> (solved files at the rating
             root), <code>r_800/todo</code>, <code>r_800/attempted</code>, <code>r_800/later</code>;{' '}
             <code>edu</code>, <code>reports</code>, <code>.git</code>, and <code>node_modules</code>{' '}
-            are ignored; rating folders must match <code>r_NNN</code> (3–4 digits).
+            are ignored. Tracked folders are <code>r_800</code> to <code>r_3500</code> in steps of
+            100.
           </p>
+
+          <div className="settings-row-top" style={{ marginTop: 10 }}>
+            <div>
+              <div className="settings-row-label">Ignored folders</div>
+              <div className="settings-row-desc">
+                {ignoredRatingFolders.length > 0
+                  ? ignoredRatingFolders.join(', ')
+                  : 'None detected'}
+                {' — '}Tracked folders are r_800 to r_3500 in steps of 100.
+              </div>
+            </div>
+          </div>
 
           {workspaceError ? (
             <p className="status-message status-message--error" role="alert">

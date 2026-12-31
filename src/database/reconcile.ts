@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   computeReconciliation,
   executeMove,
+  isTrackedProblemRow,
   planMove,
   scanWorkspace,
   type MoveFileSystem,
@@ -72,16 +73,21 @@ export async function detectWorkspaceReconciliation(
   }
 
   const scan = await scanWorkspace(deps.workspacePath)
-  const dbProblems = deps.problemsRepo.list().map((p) => ({
-    id: p.id,
-    key: p.key,
-    contestId: p.contestId,
-    idx: p.idx,
-    groupRating: p.groupRating,
-    status: p.status,
-    relPath: p.relPath,
-    solvedAt: p.solvedAt
-  }))
+  // Exclude DB rows belonging to invalid/ignored rating folders so reconciliation
+  // never reports them as missing, moved, or changed.
+  const dbProblems = deps.problemsRepo
+    .list()
+    .filter((p) => isTrackedProblemRow(p.groupRating, p.relPath))
+    .map((p) => ({
+      id: p.id,
+      key: p.key,
+      contestId: p.contestId,
+      idx: p.idx,
+      groupRating: p.groupRating,
+      status: p.status,
+      relPath: p.relPath,
+      solvedAt: p.solvedAt
+    }))
 
   const computation = computeReconciliation({
     scan,
@@ -249,6 +255,29 @@ export async function acceptReconcileItem(
   // item.kind === 'new_file'
   const existingByKey = deps.problemsRepo.findByKey(item.key)
   if (existingByKey) {
+    // If the existing row is currently ignored (invalid folder), relink it on explicit Accept:
+    // keep id, status, history, sessions, and timestamps untouched, updating only rel_path and group_rating.
+    if (!isTrackedProblemRow(existingByKey.groupRating, existingByKey.relPath)) {
+      const oldLoc = existingByKey.relPath ?? `r_${String(existingByKey.groupRating ?? '?')}`
+      withTransaction(deps.db, () => {
+        deps.db
+          .prepare('UPDATE problems SET rel_path = ?, group_rating = ? WHERE id = ?;')
+          .run(item.relPath, item.diskRating, existingByKey.id)
+        deps.statusHistoryRepo.append({
+          problemId: existingByKey.id,
+          fromStatus: existingByKey.status,
+          toStatus: existingByKey.status,
+          at: now,
+          reason: 'reconcile'
+        })
+      })
+      return {
+        ok: true,
+        message: `Relinked ${item.displayId} from ${oldLoc} to ${item.relPath}.`,
+        error: null
+      }
+    }
+
     const existingLoc = existingByKey.relPath ?? `status ${existingByKey.status}`
     return {
       ok: false,

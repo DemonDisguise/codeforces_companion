@@ -320,7 +320,8 @@ describe('reviewModel S2.2 polish', () => {
       ],
       conflicts: [],
       unsupportedFiles: [],
-      ignoredEntries: []
+      ignoredEntries: [],
+      ignoredRatingFolders: []
     }
 
     const groups = buildReviewGroups(scan)

@@ -343,7 +343,7 @@ describe('S2.2 import consistency, idempotency, conflicts, ordering, and add-pro
           problemId: '4A',
           groupRating: 700
         })
-      ).toThrow(/800 and 3500/i)
+      ).toThrow(/r_800 and r_3500/i)
     } finally {
       ctx.close()
     }

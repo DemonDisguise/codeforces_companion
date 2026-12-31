@@ -563,6 +563,7 @@ export {
   type AnalyticsSummaryPayload,
   type GetAnalyticsSummaryOptions
 } from './analytics'
+export { getAnalyticsOverview, type GetAnalyticsOverviewOptions } from './analyticsOverview'
 export {
   buildDailyReportDataFromDb,
   buildReportsIndexEntriesFromDb,

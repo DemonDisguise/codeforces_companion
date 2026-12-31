@@ -2,14 +2,17 @@ import type { Dirent } from 'node:fs'
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { type FilenameParseResult, parseProblemFilename } from './parser'
-import { DEFAULT_RATING_FOLDER_PATTERN, parseRatingFolderName } from './ratingFolder'
+import {
+  isIgnoredRatingLikeFolder,
+  parseRatingFolder,
+  STANDARD_IGNORED_FOLDERS
+} from './ratingFolder'
 
 export type WorkflowSubfolder = 'todo' | 'attempted' | 'later'
 export type FolderLocation = 'root' | WorkflowSubfolder
 export type SuggestedStatus = 'todo' | 'attempted' | 'later' | 'unreviewed'
 
 export interface ScanOptions {
-  ratingFolderPattern?: string | RegExp
   ignoredFolders?: readonly string[]
   supportedExtensions?: readonly string[]
 }
@@ -54,9 +57,11 @@ export interface WorkspaceScanResult {
   unsupportedFiles: UnsupportedFile[]
   conflicts: ScanConflict[]
   ignoredEntries: string[]
+  /** Top-level folders starting with `r_` (case-insensitive) that are not valid r_800..r_3500 step 100. */
+  ignoredRatingFolders: string[]
 }
 
-export const DEFAULT_IGNORED_FOLDERS: readonly string[] = ['edu', 'reports', '.git', 'node_modules']
+export const DEFAULT_IGNORED_FOLDERS: readonly string[] = STANDARD_IGNORED_FOLDERS
 export const DEFAULT_SUPPORTED_EXTENSIONS: readonly string[] = ['.py']
 
 const WORKFLOW_SUBFOLDERS: readonly WorkflowSubfolder[] = ['todo', 'attempted', 'later']
@@ -127,7 +132,6 @@ export async function scanWorkspace(
   }
   const workspaceRealPath = await realpath(resolvedWorkspace)
 
-  const ratingPattern = options.ratingFolderPattern ?? DEFAULT_RATING_FOLDER_PATTERN
   const ignoredSet = new Set(
     (options.ignoredFolders ?? DEFAULT_IGNORED_FOLDERS).map((name) => name.toLowerCase())
   )
@@ -139,6 +143,7 @@ export async function scanWorkspace(
   const files: ScannedFile[] = []
   const unsupportedFiles: UnsupportedFile[] = []
   const ignoredEntries: string[] = []
+  const ignoredRatingFolders: string[] = []
 
   async function scanFolderFiles(
     dirPath: string,
@@ -207,9 +212,12 @@ export async function scanWorkspace(
       continue
     }
 
-    const rating = parseRatingFolderName(entry.name, ratingPattern)
+    const rating = parseRatingFolder(entry.name)
     if (rating === null) {
       ignoredEntries.push(entry.name)
+      if (isIgnoredRatingLikeFolder(entry.name)) {
+        ignoredRatingFolders.push(entry.name)
+      }
       continue
     }
 
@@ -253,6 +261,7 @@ export async function scanWorkspace(
   files.sort((a, b) => a.relativePath.localeCompare(b.relativePath))
   unsupportedFiles.sort((a, b) => a.relativePath.localeCompare(b.relativePath))
   ignoredEntries.sort()
+  ignoredRatingFolders.sort((a, b) => a.localeCompare(b))
 
   const filesByKey = new Map<string, ScannedFile[]>()
   for (const file of files) {
@@ -282,6 +291,7 @@ export async function scanWorkspace(
     files,
     unsupportedFiles,
     conflicts,
-    ignoredEntries
+    ignoredEntries,
+    ignoredRatingFolders
   }
 }

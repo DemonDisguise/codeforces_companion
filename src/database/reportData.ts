@@ -1,3 +1,4 @@
+import { isTrackedProblemRow } from '../core'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   aggregateDailyReport,
@@ -132,12 +133,13 @@ function loadAllReportRows(db: DatabaseSync): LoadedReportRows {
       `SELECT p.id, p.key, p.contest_id, p.idx,
               COALESCE(p.name, c.name) AS name,
               p.group_rating,
+              p.rel_path,
               COALESCE(p.catalogue_rating, c.rating) AS catalogue_rating,
               p.url
        FROM problems p
        LEFT JOIN catalogue c ON p.contest_id = c.contest_id AND p.idx = c.problem_index;`
     )
-    .all() as unknown as RawProblemRow[]
+    .all() as unknown as Array<RawProblemRow & { rel_path: string | null }>
 
   const notesRepo = new DailyNotesRepository(db)
   const notes = notesRepo.getAll()
@@ -148,6 +150,9 @@ function loadAllReportRows(db: DatabaseSync): LoadedReportRows {
 
   const problemsById = new Map<number, ReportProblemMetadata>()
   for (const row of problemRows) {
+    if (!isTrackedProblemRow(row.group_rating, row.rel_path)) {
+      continue
+    }
     problemsById.set(row.id, {
       id: row.id,
       key: row.key,

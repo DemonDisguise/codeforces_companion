@@ -1,9 +1,11 @@
+import { isValidRating } from './ratingFolder'
 import { GITIGNORE_MANAGED_ENTRIES } from '../core/gitignore'
 import {
   isValidLocalDateKey,
   MAX_REFLECTION_LENGTH,
   validateReportsFolderName
 } from '../core/reports'
+import type { AnalyticsOverview, AnalyticsRange } from './analytics'
 import type {
   DailyReportData,
   FolderLocation,
@@ -90,6 +92,7 @@ export const IPC_CHANNELS = {
   SESSION_ENSURE_TODO_FILE: 'session:ensureTodoFile',
   WORKSPACE_OPEN_EXTERNAL: 'workspace:openExternal',
   CATALOGUE_SEARCH: 'catalogue:search',
+  CATALOGUE_LOOKUP: 'catalogue:lookup',
   SETTINGS_GET_PRACTICE_PREFS: 'settings:getPracticePrefs',
   SETTINGS_SET_PRACTICE_PREFS: 'settings:setPracticePrefs',
   SETTINGS_GET_OVERLAY_PREFS: 'settings:getOverlayPrefs',
@@ -105,10 +108,13 @@ export const IPC_CHANNELS = {
   REPORTS_REBUILD_ALL: 'reports:rebuildAll',
   REPORTS_GET_STATUS: 'reports:getStatus',
   ANALYTICS_GET_SUMMARY: 'analytics:getSummary',
+  ANALYTICS_GET_OVERVIEW: 'analytics:getOverview',
   SETTINGS_GET_REPORTS_PREFS: 'settings:getReportsPrefs',
   SETTINGS_SET_REPORTS_PREFS: 'settings:setReportsPrefs',
   SETTINGS_GET_ONEDRIVE_NOTICE: 'settings:getOneDriveNotice',
   SETTINGS_DISMISS_ONEDRIVE_NOTICE: 'settings:dismissOneDriveNotice',
+  SETTINGS_GET_IGNORED_FOLDERS_NOTICE: 'settings:getIgnoredFoldersNotice',
+  SETTINGS_DISMISS_IGNORED_FOLDERS_NOTICE: 'settings:dismissIgnoredFoldersNotice',
   OVERLAY_STATE: 'overlay:state',
   OVERLAY_OPEN_MAIN: 'overlay:openMain',
   OVERLAY_TOGGLE_PAUSE: 'overlay:togglePause',
@@ -1001,10 +1007,16 @@ export interface CompanionApi {
   rebuildAllReports: () => Promise<ReportWriteResultPayload>
   getReportsStatus: () => Promise<ReportsStatusPayload>
   getAnalyticsSummary: () => Promise<AnalyticsSummaryPayload>
+  getAnalyticsOverview: (range: AnalyticsRange) => Promise<AnalyticsOverview>
   getReportsPrefs: () => Promise<ReportsPrefsPayload>
   setReportsPrefs: (payload: ReportsPrefsPatch) => Promise<ReportsPrefsPayload>
   getOneDriveNotice: () => Promise<OneDriveNoticePayload>
   dismissOneDriveNotice: () => Promise<OneDriveNoticePayload>
+  getIgnoredFoldersNotice: () => Promise<IgnoredFoldersNoticePayload>
+  dismissIgnoredFoldersNotice: (
+    payload: DismissIgnoredFoldersNoticeRequest
+  ) => Promise<IgnoredFoldersNoticePayload>
+  lookupCatalogueProblem: (payload: CatalogueLookupRequest) => Promise<CatalogueLookupResult>
   getUpdateState: () => Promise<UpdateStatePayload>
   checkForUpdates: () => Promise<UpdateStatePayload>
   downloadUpdate: () => Promise<UpdateActionResult>
@@ -1016,6 +1028,64 @@ export interface CompanionApi {
 export interface OneDriveNoticePayload {
   isOneDrivePath: boolean
   dismissed: boolean
+}
+
+export interface IgnoredFoldersNoticePayload {
+  ignoredFolders: string[]
+  signature: string
+  dismissed: boolean
+}
+
+export interface DismissIgnoredFoldersNoticeRequest {
+  signature: string
+}
+
+export interface CatalogueLookupRequest {
+  problemId: string
+}
+
+export type CatalogueLookupResult =
+  | { status: 'invalid_id'; message: string }
+  | { status: 'catalogue_empty'; displayId: string; message: string }
+  | {
+      status: 'found'
+      displayId: string
+      entry: {
+        contestId: number
+        problemIndex: string
+        name: string
+        rating: number | null
+        tags: string[]
+      }
+    }
+  | { status: 'not_found'; displayId: string; lastUpdated: string | null; message: string }
+
+export function validateCatalogueLookupRequest(payload: unknown): CatalogueLookupRequest {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    throw new Error('Catalogue lookup payload must be an object.')
+  }
+  const record = payload as Record<string, unknown>
+  if (typeof record.problemId !== 'string' || record.problemId.includes('\0')) {
+    throw new Error('Problem ID must be a string.')
+  }
+  const problemId = record.problemId.trim()
+  if (problemId.length > 32) {
+    throw new Error('Enter a valid Codeforces problem ID such as 1367B or 1367A1.')
+  }
+  return { problemId }
+}
+
+export function validateDismissIgnoredFoldersNoticeRequest(
+  payload: unknown
+): DismissIgnoredFoldersNoticeRequest {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    throw new Error('Dismiss ignored folders payload must be an object.')
+  }
+  const record = payload as Record<string, unknown>
+  if (typeof record.signature !== 'string' || record.signature.length > 4096) {
+    throw new Error('signature must be a string.')
+  }
+  return { signature: record.signature }
 }
 
 export type UpdateStatus =
@@ -1096,6 +1166,15 @@ export interface ReportOpenFileRequest {
 export interface ReportOpenFileResult {
   ok: boolean
   error: string | null
+}
+
+export type { AnalyticsOverview, AnalyticsRange } from './analytics'
+
+export function validateAnalyticsRange(value: unknown): AnalyticsRange {
+  if (value === 7 || value === 30 || value === 90 || value === 'all') {
+    return value
+  }
+  throw new Error('Invalid analytics range. Expected 7, 30, 90, or "all".')
 }
 
 export interface AnalyticsSolvedByRatingBucketPayload {
@@ -1411,13 +1490,8 @@ export function validateAddProblemRequest(payload: unknown): AddProblemRequest {
     throw new Error('Enter a valid Codeforces problem ID (for example 1367B).')
   }
 
-  if (
-    typeof record.groupRating !== 'number' ||
-    !Number.isInteger(record.groupRating) ||
-    record.groupRating < 800 ||
-    record.groupRating > 3500
-  ) {
-    throw new Error('Choose a valid rating folder between 800 and 3500.')
+  if (typeof record.groupRating !== 'number' || !isValidRating(record.groupRating)) {
+    throw new Error('Choose a valid rating folder between r_800 and r_3500 in steps of 100.')
   }
 
   if (

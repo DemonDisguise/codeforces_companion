@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseProblemFilename, parseRatingFolderName } from '../src/core'
+import { parseProblemFilename, parseRatingFolder } from '../src/core'
 
 describe('parseProblemFilename', () => {
   it('parses standard Codeforces filenames case-insensitively', () => {
@@ -95,23 +95,34 @@ describe('parseProblemFilename', () => {
   })
 })
 
-describe('parseRatingFolderName', () => {
-  it('detects default r_<rating> folders case-insensitively', () => {
-    expect(parseRatingFolderName('r_800')).toBe(800)
-    expect(parseRatingFolderName('r_1400')).toBe(1400)
-    expect(parseRatingFolderName('R_1200')).toBe(1200)
-  })
-
-  it('rejects non-rating folders and out-of-range digit counts', () => {
-    expect(parseRatingFolderName('r_99')).toBeNull()
-    expect(parseRatingFolderName('r_10000')).toBeNull()
-    expect(parseRatingFolderName('edu')).toBeNull()
-    expect(parseRatingFolderName('reports')).toBeNull()
-    expect(parseRatingFolderName('800')).toBeNull()
-  })
-
-  it('supports a configurable regex pattern', () => {
-    expect(parseRatingFolderName('rating-1600', '^rating-(\\d{3,4})$')).toBe(1600)
-    expect(parseRatingFolderName('r_800', '^rating-(\\d{3,4})$')).toBeNull()
+describe('parseRatingFolder', () => {
+  it.each([
+    ['r_800', 800],
+    ['r_900', 900],
+    ['r_1000', 1000],
+    ['r_1400', 1400],
+    ['r_3500', 3500],
+    ['r_3600', null],
+    ['r_799', null],
+    ['r_700', null],
+    ['r_4000', null],
+    ['r_850', null],
+    ['r_1280', null],
+    ['r_0900', null],
+    ['r_0800', null],
+    ['R_900', null],
+    ['R_800', null],
+    ['R_1200', null],
+    ['r_900x', null],
+    ['r_900 ', null],
+    [' r_900', null],
+    ['r_99', null],
+    ['r_10000', null],
+    ['edu', null],
+    ['reports', null],
+    ['800', null],
+    ['rating-1600', null]
+  ])('parseRatingFolder(%j) === %j', (input, expected) => {
+    expect(parseRatingFolder(input)).toBe(expected)
   })
 })

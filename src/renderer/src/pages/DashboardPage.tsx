@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   buildCodeforcesProblemUrl,
+  formatIgnoredFoldersNotice,
   type MoveTargetStatus,
   type PracticeSessionSnapshot
 } from '../../../shared/browserSafe'
-import type { DashboardPickUpItem, DashboardSummary, ProblemListItem } from '../../../shared/ipc'
+import type {
+  DashboardPickUpItem,
+  DashboardSummary,
+  IgnoredFoldersNoticePayload,
+  ProblemListItem
+} from '../../../shared/ipc'
 import { ClassifyDialog } from '../components/ClassifyDialog'
 import { RecoveryReviewDialog, type ProblemLabelInfo } from '../components/RecoveryReviewDialog'
 import { formatShortDuration } from '../features/practice/practiceModel'
@@ -97,6 +103,8 @@ export function DashboardPage({
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [selectedRating, setSelectedRating] = useState<number | null>(null)
+  const [ignoredFoldersNotice, setIgnoredFoldersNotice] =
+    useState<IgnoredFoldersNoticePayload | null>(null)
   const [showRecoveryReview, setShowRecoveryReview] = useState(false)
   const [pendingClassify, setPendingClassify] = useState<{
     problem: ProblemListItem
@@ -167,6 +175,33 @@ export function DashboardPage({
     session?.session.status,
     session?.session.needsRecoveryDecision
   ])
+
+  useEffect(() => {
+    let active = true
+    window.companion
+      .getIgnoredFoldersNotice()
+      .then((res) => {
+        if (active) setIgnoredFoldersNotice(res)
+      })
+      .catch(() => {
+        if (active) setIgnoredFoldersNotice(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [refreshToken])
+
+  const handleDismissIgnoredFolders = async (): Promise<void> => {
+    if (!ignoredFoldersNotice) return
+    try {
+      const updated = await window.companion.dismissIgnoredFoldersNotice({
+        signature: ignoredFoldersNotice.signature
+      })
+      setIgnoredFoldersNotice(updated)
+    } catch {
+      // Non-fatal UI dismissal failure.
+    }
+  }
 
   const problemLabels = useMemo<Record<number, ProblemLabelInfo>>(() => {
     const out: Record<number, ProblemLabelInfo> = {}
@@ -360,6 +395,31 @@ export function DashboardPage({
         <h1 className="page-title">{greeting}</h1>
         <p className="page-subtitle">{todayLabel}</p>
       </header>
+
+      {ignoredFoldersNotice &&
+      ignoredFoldersNotice.ignoredFolders.length > 0 &&
+      !ignoredFoldersNotice.dismissed ? (
+        <div
+          className="classify-alert"
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: 14
+          }}
+        >
+          <span>{formatIgnoredFoldersNotice(ignoredFoldersNotice.ignoredFolders)}</span>
+          <button
+            type="button"
+            className="btn btn--small"
+            onClick={() => void handleDismissIgnoredFolders()}
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       {actionError ? (
         <p className="status-message status-message--error" role="alert">

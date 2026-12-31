@@ -278,9 +278,7 @@ describe('S5.2 — Analytics summary', () => {
       expect(summary.isPracticedToday).toBe(true)
       expect(summary.solvedByRating).toEqual([
         { rating: 800, count: 1 },
-        { rating: 1100, count: 1 },
-        { rating: 1400, count: 1 },
-        { rating: null, count: 1 }
+        { rating: null, count: 3 }
       ])
       expect(summary.cfHandle).toBe('tourist_test')
       expect(summary.cfContestRating).toBe(1560)

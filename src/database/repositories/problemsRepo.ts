@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import { posix } from 'path'
-import { compareProblemOrder } from '../../core'
+import { compareProblemOrder, isTrackedProblemRow } from '../../core'
 import type {
   ProblemLibraryPayload,
   ProblemListFilter,
@@ -159,8 +159,6 @@ export class ProblemsRepository {
   private readonly insertTagStmt: StatementSync
   private readonly getTagsStmt: StatementSync
   private readonly listAllTagsStmt: StatementSync
-  private readonly countByStatusStmt: StatementSync
-  private readonly listDistinctRatingsStmt: StatementSync
   private readonly listDistinctTagsStmt: StatementSync
   private readonly updateStatusAndPathStmt: StatementSync
 
@@ -219,17 +217,6 @@ export class ProblemsRepository {
     this.listAllTagsStmt = db.prepare(
       'SELECT problem_id, tag FROM problem_tags ORDER BY problem_id ASC, tag ASC;'
     )
-    this.countByStatusStmt = db.prepare(
-      'SELECT status, COUNT(*) AS count FROM problems GROUP BY status;'
-    )
-    this.listDistinctRatingsStmt = db.prepare(`
-      SELECT DISTINCT COALESCE(cat.rating, p.catalogue_rating, p.group_rating) AS rating
-      FROM problems p
-      LEFT JOIN catalogue cat
-        ON cat.contest_id = p.contest_id AND cat.problem_index = UPPER(p.idx)
-      WHERE COALESCE(cat.rating, p.catalogue_rating, p.group_rating) IS NOT NULL
-      ORDER BY rating ASC;
-    `)
     this.listDistinctTagsStmt = db.prepare(
       'SELECT DISTINCT tag FROM problem_tags ORDER BY tag ASC;'
     )
@@ -278,12 +265,12 @@ export class ProblemsRepository {
 
   findByStatus(status: ProblemStatus): ProblemRecord[] {
     const rows = this.findByStatusStmt.all(status) as unknown as RawProblemRow[]
-    return rows.map(mapProblemRow)
+    return rows.map(mapProblemRow).filter((r) => isTrackedProblemRow(r.groupRating, r.relPath))
   }
 
   findByRating(rating: number): ProblemRecord[] {
     const rows = this.findByRatingStmt.all(rating) as unknown as RawProblemRow[]
-    return rows.map(mapProblemRow)
+    return rows.map(mapProblemRow).filter((r) => isTrackedProblemRow(r.groupRating, r.relPath))
   }
 
   private queryRawWithCatalogue(filter: ProblemListFilter = {}): RawProblemRow[] {
@@ -319,16 +306,18 @@ export class ProblemsRepository {
             )
             .all(...params) as unknown as RawProblemRow[])
 
+    const trackedRows = rows.filter((row) => isTrackedProblemRow(row.group_rating, row.rel_path))
+
     if (filter.tag && filter.tag.trim().length > 0) {
       const targetTag = filter.tag.trim()
-      return rows.filter((row) => {
+      return trackedRows.filter((row) => {
         const catTags = parseCatalogueTags(row.cat_tags)
         if (catTags.includes(targetTag)) return true
         return this.getTags(row.id).includes(targetTag)
       })
     }
 
-    return rows
+    return trackedRows
   }
 
   list(filter: ProblemListFilter = {}): ProblemRecord[] {
@@ -360,14 +349,20 @@ export class ProblemsRepository {
       }
     }
 
+    const allTrackedRows = (this.listAllStmt.all() as unknown as RawProblemRow[]).filter((row) =>
+      isTrackedProblemRow(row.group_rating, row.rel_path)
+    )
+    const allTrackedIds = new Set(allTrackedRows.map((row) => row.id))
     const allTagSet = new Set<string>()
-    for (const row of this.listAllStmt.all() as unknown as RawProblemRow[]) {
+    for (const row of allTrackedRows) {
       for (const tag of parseCatalogueTags(row.cat_tags)) {
         allTagSet.add(tag)
       }
     }
     for (const tRow of this.listDistinctTagsStmt.all() as unknown as Array<{ tag: string }>) {
-      allTagSet.add(tRow.tag)
+      if (allTrackedIds.size > 0) {
+        allTagSet.add(tRow.tag)
+      }
     }
 
     const counts: ProblemStatusCounts = {
@@ -378,16 +373,15 @@ export class ProblemsRepository {
       solved: 0,
       unreviewed: 0
     }
-    const statusRows = this.countByStatusStmt.all() as unknown as Array<{
-      status: ProblemStatus
-      count: number
-    }>
-    for (const row of statusRows) {
-      counts[row.status] = row.count
-      counts.all += row.count
+    const availableRatingSet = new Set<number>()
+    for (const row of allTrackedRows) {
+      counts[row.status] += 1
+      counts.all += 1
+      const effectiveRating = row.cat_rating ?? row.catalogue_rating ?? row.group_rating
+      if (typeof effectiveRating === 'number' && Number.isFinite(effectiveRating)) {
+        availableRatingSet.add(effectiveRating)
+      }
     }
-
-    const ratingRows = this.listDistinctRatingsStmt.all() as unknown as Array<{ rating: number }>
 
     const cfStatsByKey = this.loadCfStatsMap()
 
@@ -406,7 +400,7 @@ export class ProblemsRepository {
         return toProblemListItem(record, merged, cfKey ? cfStatsByKey.get(cfKey) : undefined)
       }),
       counts,
-      availableRatings: ratingRows.map((r) => r.rating),
+      availableRatings: Array.from(availableRatingSet).sort((a, b) => a - b),
       availableTags: Array.from(allTagSet).sort()
     }
   }

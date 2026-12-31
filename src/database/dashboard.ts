@@ -5,6 +5,7 @@ import {
   computePracticeStreaks,
   computeSessionActiveTimeMs,
   getSystemTimeZone,
+  isTrackedProblemRow,
   parseUtcMs,
   toLocalDateKey,
   toUtcIso,
@@ -221,46 +222,59 @@ export function getDashboardSummary(
     }
   }
 
-  // 5. Problem counts & todo counts per effective rating (catalogue rating fallback to group_rating).
-  const totalCountRow = ctx.db.prepare('SELECT COUNT(*) AS count FROM problems;').get() as
-    { count?: number } | undefined
-  const totalProblemCount = typeof totalCountRow?.count === 'number' ? totalCountRow.count : 0
-
-  const todoRows = ctx.db
+  // 5. Problem counts & todo counts per effective rating (excluding invalid folders).
+  const allProblemMetaRows = ctx.db
     .prepare(
-      `SELECT COALESCE(c.rating, p.catalogue_rating, p.group_rating) AS rating, COUNT(*) AS count
+      `SELECT p.id, p.status, p.group_rating, p.rel_path,
+              COALESCE(c.rating, p.catalogue_rating, p.group_rating) AS effective_rating
        FROM problems p
-       LEFT JOIN catalogue c ON c.contest_id = p.contest_id AND c.problem_index = UPPER(p.idx)
-       WHERE p.status = 'todo'
-       GROUP BY COALESCE(c.rating, p.catalogue_rating, p.group_rating)
-       ORDER BY rating ASC;`
+       LEFT JOIN catalogue c ON c.contest_id = p.contest_id AND c.problem_index = UPPER(p.idx);`
     )
-    .all() as Array<{ rating: number | null; count: number }>
+    .all() as Array<{
+    id: number
+    status: string
+    group_rating: number | null
+    rel_path: string | null
+    effective_rating: number | null
+  }>
+  const trackedProblemMetaRows = allProblemMetaRows.filter((row) =>
+    isTrackedProblemRow(row.group_rating, row.rel_path)
+  )
+  const totalProblemCount = trackedProblemMetaRows.length
 
+  const todoByRatingMap = new Map<number, number>()
   let totalTodoCount = 0
-  const todoCountsByRating: DashboardTodoRatingCount[] = []
-  for (const row of todoRows) {
-    totalTodoCount += row.count
-    if (typeof row.rating === 'number' && Number.isFinite(row.rating)) {
-      todoCountsByRating.push({ rating: row.rating, count: row.count })
+  for (const row of trackedProblemMetaRows) {
+    if (row.status !== 'todo') continue
+    totalTodoCount += 1
+    if (typeof row.effective_rating === 'number' && Number.isFinite(row.effective_rating)) {
+      todoByRatingMap.set(
+        row.effective_rating,
+        (todoByRatingMap.get(row.effective_rating) ?? 0) + 1
+      )
     }
   }
+  const todoCountsByRating: DashboardTodoRatingCount[] = Array.from(todoByRatingMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([rating, count]) => ({ rating, count }))
 
   // 6. Pick up where you left off: attempted problems enriched with session attempt history
   //    (via S4.1 buildProblemAttemptHistory) and CF submissions (read-only), filtered by dismissal rule.
-  const attemptedRows = ctx.db
-    .prepare(
-      `SELECT p.id, p.key, p.contest_id, p.idx, p.name, p.status, p.group_rating,
-              p.catalogue_rating AS catalogue_rating_col,
-              p.rel_path, p.solved_at, p.first_attempted_at, p.last_attempted_at, p.created_at,
-              c.name AS catalogue_name, c.rating AS catalogue_rating,
-              ad.dismissed_at
-       FROM problems p
-       LEFT JOIN catalogue c ON c.contest_id = p.contest_id AND c.problem_index = UPPER(p.idx)
-       LEFT JOIN attempted_dismissals ad ON ad.problem_id = p.id
-       WHERE p.status = 'attempted';`
-    )
-    .all() as unknown as AttemptedProblemRow[]
+  const attemptedRows = (
+    ctx.db
+      .prepare(
+        `SELECT p.id, p.key, p.contest_id, p.idx, p.name, p.status, p.group_rating,
+                p.catalogue_rating AS catalogue_rating_col,
+                p.rel_path, p.solved_at, p.first_attempted_at, p.last_attempted_at, p.created_at,
+                c.name AS catalogue_name, c.rating AS catalogue_rating,
+                ad.dismissed_at
+         FROM problems p
+         LEFT JOIN catalogue c ON c.contest_id = p.contest_id AND c.problem_index = UPPER(p.idx)
+         LEFT JOIN attempted_dismissals ad ON ad.problem_id = p.id
+         WHERE p.status = 'attempted';`
+      )
+      .all() as unknown as AttemptedProblemRow[]
+  ).filter((row) => isTrackedProblemRow(row.group_rating, row.rel_path))
 
   const sessionRowsByProblem = new Map<number, RawProblemSessionRow[]>()
   const segmentsByProblem = new Map<number, TimeSegmentRecord[]>()

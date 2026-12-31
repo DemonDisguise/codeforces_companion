@@ -1,6 +1,7 @@
 import { lstat, mkdir, open, realpath } from 'fs/promises'
 import { join } from 'path'
 import { isPathInsideWorkspace, validateRelativeWorkspacePath } from './moveEngine'
+import { isValidRating, parseRatingFolder } from './ratingFolder'
 
 export const EMPTY_FILE_EXTENSION = '.py'
 
@@ -66,18 +67,30 @@ export async function ensureEmptyTodoFile(
     }
   }
 
-  if (!Number.isInteger(input.groupRating) || input.groupRating <= 0) {
+  if (!isValidRating(input.groupRating)) {
     return {
       ok: false,
       relPath: null,
       absPath: null,
       created: false,
       reusedExisting: false,
-      error: 'Cannot create a file because this problem has no rating folder.'
+      error:
+        'Cannot create a file in an invalid rating folder. Tracked folders are r_800 to r_3500 in steps of 100.'
     }
   }
 
   const relPath = buildTodoRelativePath(input.groupRating, input.contestId, cleanIdx)
+  if (parseRatingFolder(`r_${input.groupRating}`) === null) {
+    return {
+      ok: false,
+      relPath: null,
+      absPath: null,
+      created: false,
+      reusedExisting: false,
+      error:
+        'Cannot create a file in an invalid rating folder. Tracked folders are r_800 to r_3500 in steps of 100.'
+    }
+  }
   const validated = validateRelativeWorkspacePath(relPath)
   if (!validated.ok) {
     return {

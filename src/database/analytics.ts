@@ -2,6 +2,8 @@ import {
   computePracticeStreaks,
   computeSessionActiveTimeMs,
   getSystemTimeZone,
+  isTrackedProblemRow,
+  isValidRating,
   type Clock,
   type OutcomeEvent,
   type SessionOutcome,
@@ -73,25 +75,47 @@ export function getAnalyticsSummary(
   const nowMs = clock()
   const timeZone = options.timeZone ?? getSystemTimeZone()
 
-  // 1. Total solved (local DB problems with status = 'solved').
-  const solvedCountRow = ctx.db
-    .prepare("SELECT COUNT(*) AS count FROM problems WHERE status = 'solved';")
-    .get() as { count?: number } | undefined
-  const totalSolved = typeof solvedCountRow?.count === 'number' ? solvedCountRow.count : 0
+  // 1. Total solved (local DB problems with status = 'solved', excluding invalid folders).
+  const allProblemRows = ctx.db
+    .prepare(
+      `SELECT p.id, p.status, p.group_rating, p.rel_path, p.catalogue_rating, c.rating AS cat_rating
+       FROM problems p
+       LEFT JOIN catalogue c ON p.contest_id = c.contest_id AND UPPER(p.idx) = c.problem_index;`
+    )
+    .all() as Array<{
+    id: number
+    status: string
+    group_rating: number | null
+    rel_path: string | null
+    catalogue_rating: number | null
+    cat_rating: number | null
+  }>
+  const trackedProblems = allProblemRows.filter((row) =>
+    isTrackedProblemRow(row.group_rating, row.rel_path)
+  )
+  const trackedIds = new Set(trackedProblems.map((row) => row.id))
+  const totalSolved = trackedProblems.filter((row) => row.status === 'solved').length
 
   // 2. Distinct attempted problems (for the >= 10 threshold & percentage).
-  const attemptedCountRow = ctx.db
+  const attemptedIdSet = new Set<number>()
+  for (const row of trackedProblems) {
+    if (row.status === 'solved' || row.status === 'attempted') {
+      attemptedIdSet.add(row.id)
+    }
+  }
+  const sessionAttemptRows = ctx.db
     .prepare(
-      `SELECT COUNT(*) AS count FROM (
-         SELECT id AS problem_id FROM problems WHERE status IN ('solved', 'attempted')
-         UNION
-         SELECT DISTINCT problem_id FROM session_problems
-         WHERE outcome IN ('solved', 'attempted') AND outcome_at IS NOT NULL
-       );`
+      `SELECT DISTINCT problem_id
+       FROM session_problems
+       WHERE outcome IN ('solved', 'attempted') AND outcome_at IS NOT NULL;`
     )
-    .get() as { count?: number } | undefined
-  const totalAttemptedProblems =
-    typeof attemptedCountRow?.count === 'number' ? attemptedCountRow.count : 0
+    .all() as Array<{ problem_id: number }>
+  for (const row of sessionAttemptRows) {
+    if (trackedIds.has(row.problem_id)) {
+      attemptedIdSet.add(row.problem_id)
+    }
+  }
+  const totalAttemptedProblems = attemptedIdSet.size
 
   const solvedOfAttemptedPercent =
     totalAttemptedProblems >= MIN_ATTEMPTED_FOR_PERCENTAGE
@@ -130,22 +154,19 @@ export function getAnalyticsSummary(
   }))
   const streaks = computePracticeStreaks(outcomes, nowMs, timeZone)
 
-  // 5. Solved by rating (folder rating group_rating, falling back to catalogue rating).
-  const ratingRows = ctx.db
-    .prepare(
-      `SELECT COALESCE(p.group_rating, p.catalogue_rating, c.rating) AS rating, COUNT(*) AS count
-       FROM problems p
-       LEFT JOIN catalogue c ON p.contest_id = c.contest_id AND UPPER(p.idx) = c.problem_index
-       WHERE p.status = 'solved'
-       GROUP BY COALESCE(p.group_rating, p.catalogue_rating, c.rating);`
-    )
-    .all() as Array<{ rating: number | null; count: number }>
+  // 5. Solved by rating (strictly folder rating group_rating when valid; no catalogue fallback for bands).
+  const bucketCounts = new Map<number | null, number>()
+  for (const row of trackedProblems) {
+    if (row.status !== 'solved') continue
+    const ratingKey =
+      typeof row.group_rating === 'number' && isValidRating(row.group_rating)
+        ? row.group_rating
+        : null
+    bucketCounts.set(ratingKey, (bucketCounts.get(ratingKey) ?? 0) + 1)
+  }
 
-  const solvedByRating: AnalyticsSolvedByRatingBucket[] = ratingRows
-    .map((row) => ({
-      rating: typeof row.rating === 'number' && Number.isFinite(row.rating) ? row.rating : null,
-      count: row.count
-    }))
+  const solvedByRating: AnalyticsSolvedByRatingBucket[] = Array.from(bucketCounts.entries())
+    .map(([rating, count]) => ({ rating, count }))
     .sort((a, b) => {
       if (a.rating === null && b.rating === null) return 0
       if (a.rating === null) return 1

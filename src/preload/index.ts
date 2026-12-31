@@ -2,9 +2,11 @@ import { contextBridge, ipcRenderer } from 'electron'
 import {
   IPC_CHANNELS,
   type AddProblemRequest,
+  type AnalyticsRange,
   type ApplyGitignoreRequest,
   type ApplySyncSuggestionsBatchRequest,
   type AttemptHistoryRequest,
+  type CatalogueLookupRequest,
   type CatalogueSearchRequest,
   type CfSyncProgressEvent,
   type ClassifyPreviewRequest,
@@ -16,10 +18,12 @@ import {
   type CopyCommitMessageRequest,
   type DeleteAllDataRequest,
   type DismissAttemptedRequest,
+  type DismissIgnoredFoldersNoticeRequest,
   type EnsureTodoFileRequest,
   type ExportDataRequest,
   type IgnoreSyncSuggestionRequest,
   type IgnoreSyncSuggestionsBatchRequest,
+  type IgnoredFoldersNoticePayload,
   type OpenExternalRequest,
   type OverlayPrefsPatch,
   type OneDriveNoticePayload,
@@ -217,6 +221,8 @@ const companionApi: CompanionApi = {
   rebuildAllReports: () => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_REBUILD_ALL),
   getReportsStatus: () => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_STATUS),
   getAnalyticsSummary: () => ipcRenderer.invoke(IPC_CHANNELS.ANALYTICS_GET_SUMMARY),
+  getAnalyticsOverview: (range: AnalyticsRange) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ANALYTICS_GET_OVERVIEW, range),
   getReportsPrefs: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_REPORTS_PREFS),
   setReportsPrefs: (payload: ReportsPrefsPatch) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_REPORTS_PREFS, payload),
@@ -224,6 +230,14 @@ const companionApi: CompanionApi = {
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_ONEDRIVE_NOTICE),
   dismissOneDriveNotice: (): Promise<OneDriveNoticePayload> =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_DISMISS_ONEDRIVE_NOTICE),
+  getIgnoredFoldersNotice: (): Promise<IgnoredFoldersNoticePayload> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_IGNORED_FOLDERS_NOTICE),
+  dismissIgnoredFoldersNotice: (
+    payload: DismissIgnoredFoldersNoticeRequest
+  ): Promise<IgnoredFoldersNoticePayload> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_DISMISS_IGNORED_FOLDERS_NOTICE, payload),
+  lookupCatalogueProblem: (payload: CatalogueLookupRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CATALOGUE_LOOKUP, payload),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_GET_STATE),
   checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_CHECK),
   downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATES_DOWNLOAD),

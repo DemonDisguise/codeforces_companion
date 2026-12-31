@@ -5,7 +5,7 @@ import {
   executeMove,
   isPathInsideWorkspace,
   nodeMoveFileSystem,
-  parseRatingFolderName,
+  parseRatingFolder,
   planMove,
   scanWorkspace,
   validateRelativeWorkspacePath,
@@ -472,7 +472,7 @@ export async function applyProblemStatusChange(
 function inferStatusFromRelPath(relPath: string): ProblemStatus | null {
   const normalized = relPath.replace(/\\/g, '/')
   const segments = normalized.split('/')
-  if (segments.length < 2 || parseRatingFolderName(segments[0]) === null) {
+  if (segments.length < 2 || parseRatingFolder(segments[0]) === null) {
     return null
   }
   if (segments.length === 2) {

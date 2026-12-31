@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { getValidRatingsList, isValidRating } from '../../../shared/browserSafe'
 import { ClassifyDialog } from '../components/ClassifyDialog'
 import type {
   ProblemLibraryPayload,
@@ -27,7 +28,7 @@ const STATUS_LABELS: Record<ProblemStatus, string> = {
   unreviewed: 'Unreviewed'
 }
 
-const STANDARD_RATINGS = Array.from({ length: 28 }, (_, i) => 800 + i * 100)
+const STANDARD_RATINGS = getValidRatingsList()
 
 function formatProblemId(problem: ProblemListItem): string {
   if (problem.contestId !== null && problem.idx !== null) {
@@ -54,6 +55,11 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
   const [newProblemId, setNewProblemId] = useState('')
   const [newGroupRating, setNewGroupRating] = useState<number>(800)
   const [pendingFolderConfirm, setPendingFolderConfirm] = useState<string | null>(null)
+  const [pendingVerifyWarning, setPendingVerifyWarning] = useState<{
+    problemId: string
+    message: string
+    suggestedRating: number | null
+  } | null>(null)
   const [adding, setAdding] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
   const [addNotice, setAddNotice] = useState<string | null>(null)
@@ -146,13 +152,7 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
     }
   }, [])
 
-  const ratingChoices = useMemo(() => {
-    const set = new Set<number>(STANDARD_RATINGS)
-    for (const r of library?.availableRatings ?? []) {
-      set.add(r)
-    }
-    return Array.from(set).sort((a, b) => a - b)
-  }, [library])
+  const ratingChoices = useMemo(() => STANDARD_RATINGS, [])
 
   const hasActiveFilters =
     statusTab !== 'all' || search.trim().length > 0 || ratingFilter !== '' || tagFilter !== ''
@@ -164,14 +164,18 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
     setTagFilter('')
   }
 
-  const submitAddProblem = async (confirmCreateRatingFolder: boolean): Promise<void> => {
+  const submitAddProblem = async (
+    confirmCreateRatingFolder: boolean,
+    overrideRating?: number
+  ): Promise<void> => {
+    const targetRating = overrideRating ?? newGroupRating
     setAddError(null)
     setAddNotice(null)
     setAdding(true)
     try {
       const result = await window.companion.addProblem({
         problemId: newProblemId,
-        groupRating: newGroupRating,
+        groupRating: targetRating,
         confirmCreateRatingFolder
       })
       if (result.needsRatingFolderConfirm) {
@@ -179,11 +183,12 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
         return
       }
       setPendingFolderConfirm(null)
+      setPendingVerifyWarning(null)
       setNewProblemId('')
       setShowAddForm(false)
       if (result.problem) {
         setAddNotice(
-          `Added ${result.problem.displayId} to Todo (r_${newGroupRating}, no file created).`
+          `Added ${result.problem.displayId} to Todo (r_${targetRating}, no file created).`
         )
       }
       await loadProblems(currentFilter)
@@ -196,7 +201,39 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
 
   const handleAddSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
-    await submitAddProblem(false)
+    setAddError(null)
+    setAddNotice(null)
+    setPendingVerifyWarning(null)
+    setPendingFolderConfirm(null)
+
+    setAdding(true)
+    try {
+      const lookup = await window.companion.lookupCatalogueProblem({ problemId: newProblemId })
+      if (lookup.status === 'invalid_id') {
+        setAddError(lookup.message)
+        return
+      }
+      if (lookup.status === 'not_found' || lookup.status === 'catalogue_empty') {
+        setPendingVerifyWarning({
+          problemId: newProblemId.trim(),
+          message: lookup.message,
+          suggestedRating: null
+        })
+        return
+      }
+      const catRating =
+        lookup.entry.rating !== null && isValidRating(lookup.entry.rating)
+          ? lookup.entry.rating
+          : newGroupRating
+      if (catRating !== newGroupRating) {
+        setNewGroupRating(catRating)
+      }
+      await submitAddProblem(false, catRating)
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'Unable to verify problem ID.')
+    } finally {
+      setAdding(false)
+    }
   }
 
   return (
@@ -299,6 +336,8 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
                 disabled={adding}
                 onClick={() => {
                   setShowAddForm(false)
+                  setPendingVerifyWarning(null)
+                  setPendingFolderConfirm(null)
                   setAddError(null)
                 }}
               >
@@ -309,6 +348,29 @@ export function ProblemsPage({ refreshToken = 0 }: ProblemsPageProps): React.JSX
           <p className="settings-row-desc" style={{ marginTop: 8 }}>
             Adds a Todo record in SQLite without creating any file in your workspace.
           </p>
+          {pendingVerifyWarning ? (
+            <div className="classify-alert classify-alert--warning" role="alert">
+              <div>{pendingVerifyWarning.message}</div>
+              <div className="review-item-actions" style={{ marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--small"
+                  disabled={adding}
+                  onClick={() => void submitAddProblem(false)}
+                >
+                  Add anyway
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  disabled={adding}
+                  onClick={() => setPendingVerifyWarning(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
           {pendingFolderConfirm ? (
             <div className="classify-alert classify-alert--warning" role="alert">
               <div>

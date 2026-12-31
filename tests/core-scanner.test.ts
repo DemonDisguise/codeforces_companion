@@ -135,17 +135,17 @@ describe('scanWorkspace', () => {
   it('detects duplicates across root and todo with case differences as conflicts', async () => {
     const workspace = makeTempDir('cf-dups-')
 
-    writeFixtureFile(workspace, 'R_800/4a.py', '# root')
-    writeFixtureFile(workspace, 'R_800/TODO/4A_Watermelon.PY', '# todo')
-    writeFixtureFile(workspace, 'R_800/Attempted/71a.py', '# attempted')
+    writeFixtureFile(workspace, 'r_800/4a.py', '# root')
+    writeFixtureFile(workspace, 'r_800/TODO/4A_Watermelon.PY', '# todo')
+    writeFixtureFile(workspace, 'r_800/Attempted/71a.py', '# attempted')
 
     const result = await scanWorkspace(workspace)
 
     expect(result.conflicts).toHaveLength(1)
     expect(result.conflicts[0].key).toBe('4:A')
     expect(result.conflicts[0].files.map((f) => f.relativePath)).toEqual([
-      'R_800/4a.py',
-      'R_800/TODO/4A_Watermelon.PY'
+      'r_800/4a.py',
+      'r_800/TODO/4A_Watermelon.PY'
     ])
   })
 

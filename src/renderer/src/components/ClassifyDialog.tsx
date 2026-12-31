@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { MoveTargetStatus } from '../../../shared/browserSafe'
 import type { ClassifyPreviewResult, ProblemListItem, ProblemStatus } from '../../../shared/ipc'
+import { useDialogA11y } from '../hooks/useDialogA11y'
 
 const TARGET_STATUS_OPTIONS: readonly { value: MoveTargetStatus; label: string }[] = [
   { value: 'todo', label: 'Todo' },
@@ -148,9 +149,16 @@ export function ClassifyDialog({
 
   const availableTargets = TARGET_STATUS_OPTIONS.filter((opt) => opt.value !== problem.status)
 
+  const dialogRef = useDialogA11y<HTMLDivElement>({
+    onClose,
+    disableEscape: submitting
+  })
+
   return (
     <div className="modal-backdrop" role="presentation">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="modal-dialog"
         role="dialog"
         aria-modal="true"

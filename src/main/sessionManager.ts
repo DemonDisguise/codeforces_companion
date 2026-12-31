@@ -67,7 +67,7 @@ export class SessionManager {
 
   /**
    * Writes one final heartbeat for any active session with an open segment before the DB closes,
-   * then stops the heartbeat interval timer. Uses the existing S4.1 heartbeat path without altering rules.
+   * then stops the heartbeat interval timer. Uses the existing heartbeat path without altering rules.
    */
   flushFinalHeartbeat(): boolean {
     this.stopHeartbeat()

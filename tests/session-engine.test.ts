@@ -72,11 +72,11 @@ function insertSampleProblems(
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
-    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
-describe('S4.1 — Session and time engine', () => {
+describe('Session and time engine', () => {
   it('runs a normal multi-problem flow with auto timers, queue edits, skip, and derived totals', async () => {
     const dir = makeTempDir('cf-s4-flow-')
     const dbPath = path.join(dir, 'test.db')

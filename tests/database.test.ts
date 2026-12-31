@@ -247,7 +247,7 @@ describe('database module and migrations', () => {
   })
 })
 
-describe('reviewModel S2.2 polish', () => {
+describe('reviewModel polish', () => {
   it('sorts rows numerically by contest id then problem index and labels unknown confidence as Unknown', () => {
     const scan: WorkspaceScanResult = {
       workspacePath: 'C:\\ws',

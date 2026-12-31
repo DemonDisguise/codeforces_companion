@@ -18,7 +18,6 @@ import {
   closeDatabase,
   detectWorkspaceReconciliation,
   getAnalyticsOverview,
-  getAnalyticsSummary,
   getDashboardSummary,
   initializeWorkspaceDatabase
 } from '../src/database'
@@ -34,7 +33,7 @@ const tempDirs: string[] = []
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
@@ -179,10 +178,6 @@ describe('valid rating folders — existing DB rows, reconciliation, relink, and
       const dash = getDashboardSummary(ctx, { timeZone: 'UTC' })
       expect(dash.totalProblemCount).toBe(1)
       expect(dash.pickUpList).toHaveLength(0)
-
-      const summary = getAnalyticsSummary(ctx, { timeZone: 'UTC' })
-      expect(summary.totalSolved).toBe(1)
-      expect(summary.solvedByRating).toEqual([{ rating: 800, count: 1 }])
 
       const overview = getAnalyticsOverview(ctx, { range: 'all', timeZone: 'UTC' })
       expect(overview.bandLadder).toEqual([800])

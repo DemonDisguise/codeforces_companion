@@ -82,7 +82,7 @@ export function computeDisplayProblemElapsedMs(
 }
 
 /**
- * After an outcome is recorded, the S4.1 engine leaves currentProblemId = null.
+ * After an outcome is recorded, the session engine leaves currentProblemId = null.
  * Find the next pending problem in queue order to auto-advance to.
  */
 export function getNextPendingProblemId(

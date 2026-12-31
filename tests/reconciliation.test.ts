@@ -62,7 +62,7 @@ afterEach(async () => {
   }
 })
 
-describe('S2.4 reconciliation, Review actions, and key-level duplicate protection', () => {
+describe('reconciliation, Review actions, and key-level duplicate protection', () => {
   it('detects moved outside, missing, and new untracked files without modifying the workspace', async () => {
     const base = await makeTempDir('cf-s24-detect-')
     const workspace = join(base, 'ws')

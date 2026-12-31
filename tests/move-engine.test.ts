@@ -43,11 +43,11 @@ afterEach(async () => {
   }
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
-    await fsPromises.rm(dir, { recursive: true, force: true })
+    await fsPromises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
-describe('S2.3 move engine, journal, transitions, and recovery', () => {
+describe('move engine, journal, transitions, and recovery', () => {
   it('supports dry-run planning without touching files or journal', async () => {
     const { workspace, dbPath } = await makeTempWorkspace()
     const db = await openTestDb(dbPath)

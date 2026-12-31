@@ -556,13 +556,6 @@ export type {
   StartSessionInput,
   StartupSessionRecoveryResult
 } from './repositories/sessionsRepo'
-export {
-  getAnalyticsSummary,
-  MIN_ATTEMPTED_FOR_PERCENTAGE,
-  type AnalyticsSolvedByRatingBucket,
-  type AnalyticsSummaryPayload,
-  type GetAnalyticsSummaryOptions
-} from './analytics'
 export { getAnalyticsOverview, type GetAnalyticsOverviewOptions } from './analyticsOverview'
 export {
   buildDailyReportDataFromDb,

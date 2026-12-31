@@ -139,7 +139,7 @@ export function dismissAttemptedProblem(
 }
 
 /**
- * Computes the Dashboard summary strictly from SQLite + S4.1 pure engine helpers.
+ * Computes the Dashboard summary strictly from SQLite + pure engine helpers.
  * Local dates use the provided timezone (default: system timezone).
  */
 export function getDashboardSummary(
@@ -152,7 +152,7 @@ export function getDashboardSummary(
   const todayLocalDate = toLocalDateKey(nowMs, timeZone)
   const pickUpLimit = Math.max(1, Math.min(20, options.pickUpLimit ?? 5))
 
-  // 1. Outcome events for streak & solved-today (from S4.1 session_problems).
+  // 1. Outcome events for streak & solved-today (from session_problems).
   const outcomeRows = ctx.db
     .prepare(
       `SELECT outcome, outcome_at
@@ -173,7 +173,7 @@ export function getDashboardSummary(
     }
   }
 
-  // 2. Active time today (from S4.1 time_segments with local-midnight splitting).
+  // 2. Active time today (from time_segments with local-midnight splitting).
   const segmentRows = ctx.db
     .prepare(
       `SELECT id, session_id, problem_id, started_at, ended_at, last_seen_at, edited
@@ -183,7 +183,7 @@ export function getDashboardSummary(
   const allSegments = segmentRows.map(mapSegmentRow)
   const activeTimeTodayMs = computeActiveTimeForLocalDate(allSegments, todayLocalDate, timeZone)
 
-  // 3. Streaks (from S4.1 computePracticeStreaks).
+  // 3. Streaks (from computePracticeStreaks).
   const streaks = computePracticeStreaks(outcomes, nowMs, timeZone)
 
   // 4. Unfinished session summary (active or paused).
@@ -259,7 +259,7 @@ export function getDashboardSummary(
     .map(([rating, count]) => ({ rating, count }))
 
   // 6. Pick up where you left off: attempted problems enriched with session attempt history
-  //    (via S4.1 buildProblemAttemptHistory) and CF submissions (read-only), filtered by dismissal rule.
+  //    (via buildProblemAttemptHistory) and CF submissions (read-only), filtered by dismissal rule.
   const attemptedRows = (
     ctx.db
       .prepare(

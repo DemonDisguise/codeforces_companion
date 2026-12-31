@@ -18,7 +18,7 @@ describe('environment smoke test', () => {
       expect(row.name).toBe('ok')
     } finally {
       db.close()
-      fs.rmSync(tmpDir, { recursive: true, force: true })
+      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   })
 })

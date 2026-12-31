@@ -689,7 +689,7 @@ function buildConsistency(params: {
     }
   }
 
-  // Reuse S4.1 computePracticeStreaks so Analytics and Dashboard always agree.
+  // Reuse computePracticeStreaks so Analytics and Dashboard always agree.
   const outcomeEvents: OutcomeEvent[] = params.trackedOutcomes.map((ev) => ({
     outcome: ev.outcome,
     outcomeAt: ev.outcomeAt

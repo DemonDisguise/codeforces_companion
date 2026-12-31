@@ -23,12 +23,12 @@ afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) {
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   }
 })
 
-describe('S2.2 import consistency, idempotency, conflicts, ordering, and add-problem', () => {
+describe('import consistency, idempotency, conflicts, ordering, and add-problem', () => {
   it('enforces location-consistent allowed import statuses', () => {
     expect(getAllowedImportStatuses('root', true, false)).toEqual(['solved', 'unreviewed'])
     expect(getAllowedImportStatuses('todo', true, false)).toEqual(['todo', 'unreviewed'])
@@ -349,7 +349,7 @@ describe('S2.2 import consistency, idempotency, conflicts, ordering, and add-pro
     }
   })
 
-  it('validates new S2.2 IPC payloads', () => {
+  it('validates import and add-problem IPC payloads', () => {
     expect(
       validateCommitImportRequest({
         workspacePath: 'C:\\cf',

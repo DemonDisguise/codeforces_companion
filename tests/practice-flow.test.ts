@@ -40,7 +40,7 @@ afterEach(async () => {
   }
 })
 
-describe('S4.2 empty todo file creation (spec 6.3)', () => {
+describe('empty todo file creation (spec 6.3)', () => {
   it('creates an empty <contestId><index>.py inside r_<rating>/todo/ and creates todo/ if missing', async () => {
     const workspace = await makeTempDir('cf-s42-empty-')
     const result = await ensureEmptyTodoFile({
@@ -94,7 +94,7 @@ describe('S4.2 empty todo file creation (spec 6.3)', () => {
   })
 })
 
-describe('S4.2 outcome flow, history session_id, skip, and move failures', () => {
+describe('outcome flow, history session_id, skip, and move failures', () => {
   it('moves file on confirmed Solved and records problem_status_history with reason user and session_id', async () => {
     const workspace = await makeTempDir('cf-s42-outcome-')
     const dbDir = await makeTempDir('cf-s42-db-')
@@ -225,7 +225,7 @@ describe('S4.2 outcome flow, history session_id, skip, and move failures', () =>
   })
 })
 
-describe('S4.2 tags visibility, Codeforces URL validation, and keyboard shortcuts', () => {
+describe('tags visibility, Codeforces URL validation, and keyboard shortcuts', () => {
   it('hides tags until solved unless setting is enabled', () => {
     expect(
       shouldShowProblemTags({

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { PracticeSessionSnapshot } from '../../../shared/browserSafe'
 import { formatShortDuration } from '../features/practice/practiceModel'
+import { useDialogA11y } from '../hooks/useDialogA11y'
 import {
   buildTimelineBlocks,
   groupSegmentsByProblem,
@@ -144,6 +145,10 @@ export function RecoveryReviewDialog({
   }
 
   const actionsDisabled = busy || segmentBusyId !== null
+  const dialogRef = useDialogA11y<HTMLDivElement>({
+    onClose,
+    disableEscape: actionsDisabled
+  })
 
   const renderIntervalRow = (item: RecoveryIntervalItem): React.JSX.Element => {
     const { segment, durationMs } = item
@@ -223,6 +228,8 @@ export function RecoveryReviewDialog({
   return (
     <div className="modal-backdrop" role="presentation">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="modal-dialog modal-dialog--wide recovery-dialog"
         role="dialog"
         aria-modal="true"

@@ -45,7 +45,7 @@ afterEach(async () => {
   }
 })
 
-describe('S2.5: .gitignore diff proposal and line-ending preservation', () => {
+describe('.gitignore diff proposal and line-ending preservation', () => {
   it('proposes all four managed entries when no .gitignore exists', () => {
     const proposal = computeGitignoreProposal(null)
 
@@ -139,7 +139,7 @@ describe('S2.5: .gitignore diff proposal and line-ending preservation', () => {
   })
 })
 
-describe('S2.5: git status porcelain parser and read-only workspace Git helper', () => {
+describe('git status porcelain parser and read-only workspace Git helper', () => {
   it('parses NUL-separated porcelain v1 entries including renames and untracked files', () => {
     const sample = ' M r_800/4A.py\0R  r_800/old.py\0r_800/new.py\0?? r_900/71A.py\0'
     const parsed = parseGitPorcelainZ(sample)
@@ -241,7 +241,7 @@ describe('S2.5: git status porcelain parser and read-only workspace Git helper',
   })
 })
 
-describe('S2.5 follow-up: folder creation confinement for Classify and Add problem', () => {
+describe('folder creation confinement for Classify and Add problem', () => {
   it('Classify creates missing attempted/ folder inside the validated rating folder only', async () => {
     const workspace = await createTempDir('cf-classify-mkdir-')
     await mkdir(path.join(workspace, 'r_800'), { recursive: true })

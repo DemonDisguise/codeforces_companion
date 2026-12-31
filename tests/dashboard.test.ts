@@ -51,7 +51,7 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-describe('S4.4 dashboard summary, dismissal, migration 006, and recovery', () => {
+describe('dashboard summary, dismissal, migration 006, and recovery', () => {
   it('computes stats, streak edge cases, todo counts, and unfinished session summary', async () => {
     const dir = await createTempDir()
     const dbPath = path.join(dir, 'companion.db')

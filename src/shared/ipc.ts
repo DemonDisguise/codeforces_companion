@@ -107,7 +107,6 @@ export const IPC_CHANNELS = {
   REPORTS_OPEN_FILE: 'reports:openFile',
   REPORTS_REBUILD_ALL: 'reports:rebuildAll',
   REPORTS_GET_STATUS: 'reports:getStatus',
-  ANALYTICS_GET_SUMMARY: 'analytics:getSummary',
   ANALYTICS_GET_OVERVIEW: 'analytics:getOverview',
   SETTINGS_GET_REPORTS_PREFS: 'settings:getReportsPrefs',
   SETTINGS_SET_REPORTS_PREFS: 'settings:setReportsPrefs',
@@ -1006,7 +1005,6 @@ export interface CompanionApi {
   openReportFile: (payload: ReportOpenFileRequest) => Promise<ReportOpenFileResult>
   rebuildAllReports: () => Promise<ReportWriteResultPayload>
   getReportsStatus: () => Promise<ReportsStatusPayload>
-  getAnalyticsSummary: () => Promise<AnalyticsSummaryPayload>
   getAnalyticsOverview: (range: AnalyticsRange) => Promise<AnalyticsOverview>
   getReportsPrefs: () => Promise<ReportsPrefsPayload>
   setReportsPrefs: (payload: ReportsPrefsPatch) => Promise<ReportsPrefsPayload>
@@ -1175,27 +1173,6 @@ export function validateAnalyticsRange(value: unknown): AnalyticsRange {
     return value
   }
   throw new Error('Invalid analytics range. Expected 7, 30, 90, or "all".')
-}
-
-export interface AnalyticsSolvedByRatingBucketPayload {
-  rating: number | null
-  count: number
-}
-
-export interface AnalyticsSummaryPayload {
-  timeZone: string
-  totalSolved: number
-  totalAttemptedProblems: number
-  solvedOfAttemptedPercent: number | null
-  minAttemptedForPercentage: number
-  totalTrackedTimeMs: number
-  currentStreak: number
-  longestStreak: number
-  isPracticedToday: boolean
-  solvedByRating: AnalyticsSolvedByRatingBucketPayload[]
-  cfHandle: string | null
-  cfContestRating: number | null
-  hasAnyData: boolean
 }
 
 export interface ReportsStatusPayload {
@@ -1370,7 +1347,7 @@ export function isProblemStatus(value: unknown): value is ProblemStatus {
 /**
  * Returns the import statuses allowed for a scanned file based on its current
  * folder location, parseability, and conflict state. Moving files is a separate
- * confirmed action (S2.3), so import decisions must stay consistent with disk.
+ * confirmed action, so import decisions must stay consistent with disk.
  */
 export function getAllowedImportStatuses(
   folderLocation: FolderLocation,

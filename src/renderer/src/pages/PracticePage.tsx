@@ -8,6 +8,7 @@ import {
 } from '../../../shared/browserSafe'
 import type { CatalogueSearchItem, ProblemListItem, ProblemStatus } from '../../../shared/ipc'
 import { ClassifyDialog } from '../components/ClassifyDialog'
+import { FocusTrapDialog } from '../components/FocusTrapDialog'
 import { RecoveryReviewDialog, type ProblemLabelInfo } from '../components/RecoveryReviewDialog'
 import {
   computeDisplayProblemElapsedMs,
@@ -1056,11 +1057,11 @@ export function PracticePage({
 
         {finishModalOpen ? (
           <div className="modal-backdrop" role="presentation">
-            <div
+            <FocusTrapDialog
               className="modal-dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="finish-session-title"
+              ariaLabelledBy="finish-session-title"
+              onClose={() => setFinishModalOpen(false)}
+              disableEscape={busyAction}
             >
               <div className="modal-header">
                 <h2 id="finish-session-title" className="modal-title">
@@ -1109,7 +1110,7 @@ export function PracticePage({
                   {busyAction ? 'Finishing...' : 'Finish session'}
                 </button>
               </div>
-            </div>
+            </FocusTrapDialog>
           </div>
         ) : null}
       </div>
@@ -1241,11 +1242,11 @@ export function PracticePage({
 
           {finishModalOpen ? (
             <div className="modal-backdrop" role="presentation">
-              <div
+              <FocusTrapDialog
                 className="modal-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="end-unfinished-title"
+                ariaLabelledBy="end-unfinished-title"
+                onClose={() => setFinishModalOpen(false)}
+                disableEscape={busyAction}
               >
                 <div className="modal-header">
                   <h2 id="end-unfinished-title" className="modal-title">
@@ -1274,7 +1275,7 @@ export function PracticePage({
                     End session
                   </button>
                 </div>
-              </div>
+              </FocusTrapDialog>
             </div>
           ) : null}
         </div>

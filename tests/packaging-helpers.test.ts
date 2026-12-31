@@ -5,7 +5,7 @@ import { decidePostDeleteAction } from '../src/main/devRestart'
 import { APP_USER_DATA_DIR_NAME, resolveUserDataPath } from '../src/main/userDataPath'
 import { isBlockedDevToolsShortcut } from '../src/main/windowHardening'
 
-describe('S6.1 packaging helpers', () => {
+describe('packaging helpers', () => {
   it('pins userData path to codeforces-companion when no override is set', () => {
     const appDataDir = 'C:\\Users\\Alice\\AppData\\Roaming'
     expect(resolveUserDataPath({ appDataDir })).toBe(join(appDataDir, APP_USER_DATA_DIR_NAME))

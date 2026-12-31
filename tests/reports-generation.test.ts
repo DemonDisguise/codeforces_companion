@@ -28,7 +28,7 @@ import { validateReportSetReflectionRequest, validateReportsPrefsPatch } from '.
 
 const tempDirs: string[] = []
 
-function makeTempDir(prefix = 'cf-s5-1-'): string {
+function makeTempDir(prefix = 'cf-reports-'): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
   tempDirs.push(dir)
   return dir
@@ -68,12 +68,12 @@ afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) {
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   }
 })
 
-describe('S5.1 reports folder validation', () => {
+describe('reports folder validation', () => {
   it('accepts valid single folder names and rejects unsafe/forbidden names', () => {
     expect(validateReportsFolderName('reports')).toEqual({ ok: true, folderName: 'reports' })
     expect(validateReportsFolderName('my_reports-2026')).toEqual({
@@ -118,7 +118,7 @@ describe('S5.1 reports folder validation', () => {
   })
 })
 
-describe('S5.1 pure aggregation and deterministic Markdown rendering', () => {
+describe('pure aggregation and deterministic Markdown rendering', () => {
   it('aggregates two sessions on one date, applies 3-solved average rule, and renders deterministically', () => {
     const problemsById = new Map<number, ReportProblemMetadata>([
       [
@@ -437,10 +437,10 @@ describe('S5.1 pure aggregation and deterministic Markdown rendering', () => {
   })
 })
 
-describe('S5.1 ReportService, reflection preservation, atomic writes, and migration 007', () => {
+describe('ReportService, reflection preservation, atomic writes, and migration 007', () => {
   it('writes atomically, preserves DB reflection over hand-edited file, updates index, and leaves no temp files', async () => {
-    const workspace = makeTempDir('cf-s5-1-ws-')
-    const dbDir = makeTempDir('cf-s5-1-db-')
+    const workspace = makeTempDir('cf-reports-ws-')
+    const dbDir = makeTempDir('cf-reports-db-')
     const ctx = await initializeDatabase(path.join(dbDir, 'companion.db'))
     try {
       const p1 = seedProblem(ctx, {
@@ -510,8 +510,8 @@ describe('S5.1 ReportService, reflection preservation, atomic writes, and migrat
   })
 
   it('writes nothing when disabled and does not throw on write failures', async () => {
-    const workspace = makeTempDir('cf-s5-1-dis-')
-    const dbDir = makeTempDir('cf-s5-1-dis-db-')
+    const workspace = makeTempDir('cf-reports-dis-')
+    const dbDir = makeTempDir('cf-reports-dis-db-')
     const ctx = await initializeDatabase(path.join(dbDir, 'companion.db'))
     try {
       const service = new ReportService({ timeZone: 'UTC', backoffMs: [0, 0, 0] })
@@ -564,7 +564,7 @@ describe('S5.1 ReportService, reflection preservation, atomic writes, and migrat
   })
 
   it('applies migration 007 on a copy of an existing v6 database with automatic backup', async () => {
-    const dir = makeTempDir('cf-s5-1-mig-')
+    const dir = makeTempDir('cf-reports-mig-')
     const dbPath = path.join(dir, 'v6.db')
     const migrationsDir = path.join(dir, 'migrations-v6')
     mkdirSync(migrationsDir, { recursive: true })

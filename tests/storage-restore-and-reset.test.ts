@@ -38,12 +38,12 @@ afterEach(async () => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) {
-      await rm(dir, { recursive: true, force: true })
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   }
 })
 
-describe('S5.3 fix & simplify slice', () => {
+describe('storage restore and reset behavior', () => {
   it('decidePostDeleteAction returns quit-with-message in dev and relaunch when packaged', () => {
     const devNoBackup = decidePostDeleteAction({ isPackaged: false, backupPath: null })
     expect(devNoBackup.action).toBe('quit-with-message')

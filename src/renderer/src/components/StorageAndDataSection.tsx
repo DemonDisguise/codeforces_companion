@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { FocusTrapDialog } from './FocusTrapDialog'
 import type {
   DatabaseInfoPayload,
   IntegrityCheckFullResponse,
@@ -479,11 +480,13 @@ export function StorageAndDataSection({
       ) : null}
 
       {pendingRestore ? (
-        <div
+        <FocusTrapDialog
           className="classify-alert classify-alert--warning"
-          role="dialog"
-          aria-label="Confirm restore from backup"
+          ariaLabel="Confirm restore from backup"
+          ariaModal={false}
           style={{ marginTop: 10 }}
+          onClose={() => setPendingRestore(null)}
+          disableEscape={isBusy}
         >
           <div>
             <strong>Confirm restore</strong> — this will replace your currently open database (
@@ -526,7 +529,7 @@ export function StorageAndDataSection({
               Cancel
             </button>
           </div>
-        </div>
+        </FocusTrapDialog>
       ) : null}
 
       {backups.length > 0 ? (
@@ -672,11 +675,13 @@ export function StorageAndDataSection({
       ) : null}
 
       {showClearCacheConfirm ? (
-        <div
+        <FocusTrapDialog
           className="classify-alert classify-alert--warning"
-          role="dialog"
-          aria-label="Confirm clear API cache"
+          ariaLabel="Confirm clear API cache"
+          ariaModal={false}
           style={{ marginTop: 10 }}
+          onClose={() => setShowClearCacheConfirm(false)}
+          disableEscape={isBusy}
         >
           <div>
             Clear cached Codeforces catalogue data? All practice progress, sessions, notes, and
@@ -708,7 +713,7 @@ export function StorageAndDataSection({
               Cancel
             </button>
           </div>
-        </div>
+        </FocusTrapDialog>
       ) : null}
 
       <div className="settings-row" style={{ marginTop: 12 }}>
@@ -765,11 +770,13 @@ export function StorageAndDataSection({
       </div>
 
       {showDeleteAllDialog ? (
-        <div
+        <FocusTrapDialog
           className="classify-alert classify-alert--warning"
-          role="dialog"
-          aria-label="Confirm delete all app data"
+          ariaLabel="Confirm delete all app data"
+          ariaModal={false}
           style={{ marginTop: 10 }}
+          onClose={() => setShowDeleteAllDialog(false)}
+          disableEscape={isBusy}
         >
           <div>
             <strong>Delete all app data?</strong> This cannot be undone.
@@ -826,7 +833,7 @@ export function StorageAndDataSection({
               Cancel
             </button>
           </div>
-        </div>
+        </FocusTrapDialog>
       ) : null}
 
       {notice ? (

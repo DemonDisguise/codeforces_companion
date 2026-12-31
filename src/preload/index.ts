@@ -220,7 +220,6 @@ const companionApi: CompanionApi = {
     ipcRenderer.invoke(IPC_CHANNELS.REPORTS_OPEN_FILE, payload),
   rebuildAllReports: () => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_REBUILD_ALL),
   getReportsStatus: () => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_STATUS),
-  getAnalyticsSummary: () => ipcRenderer.invoke(IPC_CHANNELS.ANALYTICS_GET_SUMMARY),
   getAnalyticsOverview: (range: AnalyticsRange) =>
     ipcRenderer.invoke(IPC_CHANNELS.ANALYTICS_GET_OVERVIEW, range),
   getReportsPrefs: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_REPORTS_PREFS),

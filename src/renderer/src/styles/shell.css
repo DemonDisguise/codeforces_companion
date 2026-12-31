@@ -883,7 +883,7 @@
 }
 
 .classify-alert--collision {
-  border: 1px solid var(--err, #dc2626);
+  border: 1px solid var(--danger);
   background: rgba(220, 38, 38, 0.08);
   color: var(--text);
 }
@@ -909,15 +909,15 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--accent, #2563eb);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-fg);
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
 }
 
 .reconcile-banner {
-  border: 1px solid var(--warn, #d97706);
+  border: 1px solid var(--warn);
   border-radius: var(--radius-card);
   background: var(--surface);
   padding: 16px 18px;
@@ -964,7 +964,7 @@
 }
 
 .reconcile-item--conflict {
-  border-color: var(--err, #dc2626);
+  border-color: var(--danger);
 }
 
 .reconcile-item-main {
@@ -1075,7 +1075,7 @@
 
 .git-warning {
   padding: 10px 12px;
-  border: 1px solid var(--warn, #b45309);
+  border: 1px solid var(--warn);
   border-radius: var(--radius-control);
   background: var(--surface2, var(--bg));
   color: var(--text);
@@ -1326,7 +1326,7 @@
   cursor: pointer;
 }
 
-/* Practice screen (S4.2) */
+/* Practice screen */
 .nav-paused-indicator {
   margin-left: auto;
   font-size: 10px;
@@ -1609,7 +1609,7 @@
   flex-wrap: wrap;
 }
 
-/* Dashboard (S4.4) */
+/* Dashboard */
 .dashboard-page {
   display: flex;
   flex-direction: column;
@@ -1760,7 +1760,7 @@
   flex: 1;
 }
 
-/* Recovery Review Dialog (S4.4) */
+/* Recovery Review Dialog */
 .modal-dialog--wide {
   max-width: 720px;
   width: 100%;
@@ -2056,7 +2056,7 @@
   color: var(--muted);
 }
 
-/* Reports (S5.2) */
+/* Reports */
 .reports-page {
   display: flex;
   flex-direction: column;
@@ -2320,7 +2320,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Analytics (S5.2) */
+/* Analytics */
 .analytics-page {
   display: flex;
   flex-direction: column;
@@ -2793,4 +2793,47 @@
 .analytics-donut-count {
   color: var(--text2);
   font-variant-numeric: tabular-nums;
+}
+
+/* Narrow windows and high Windows text scaling (125%–150%) */
+@media (max-width: 860px) {
+  .main-area {
+    padding: 20px 18px;
+  }
+
+  .settings-row,
+  .settings-row-top {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .settings-actions {
+    flex-wrap: wrap;
+  }
+
+  .problems-header {
+    flex-wrap: wrap;
+  }
+
+  .analytics-records-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-bucket-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reports-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .practice-builder-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .search-control {
+    min-width: 0;
+    width: 100%;
+    max-width: 320px;
+  }
 }

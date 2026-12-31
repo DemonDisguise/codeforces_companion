@@ -194,6 +194,9 @@ export function UpdatesCard(): React.JSX.Element {
               aria-label="Update download progress"
               style={{ width: '100%' }}
             />
+            <span className="settings-row-desc" role="status" aria-live="polite">
+              {Math.round(state.progressPercent ?? 0)}% downloaded
+            </span>
           </div>
         </div>
       ) : null}

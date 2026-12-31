@@ -45,12 +45,12 @@ afterEach(async () => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) {
-      await rm(dir, { recursive: true, force: true })
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   }
 })
 
-describe('S5.3 Storage and data', () => {
+describe('Storage and data', () => {
   it('creates a valid manual backup outside workspace-dbs with matching counts and lists it', async () => {
     const root = await createTempDir('cf-s53-backup-')
     const userData = path.join(root, 'userData')

@@ -21,7 +21,6 @@ import {
   commitWorkspaceImport,
   dismissAttemptedProblem,
   getAnalyticsOverview,
-  getAnalyticsSummary,
   getDashboardSummary,
   getWorkspaceSyncSuggestions,
   listReportDaysFromDb,
@@ -1407,30 +1406,6 @@ export function registerIpcHandlers(
       return { ok: false, error: openError }
     }
     return { ok: true, error: null }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.ANALYTICS_GET_SUMMARY, async () => {
-    const dbContext = workspaceDbManager.getDbContext()
-    const userDataDir = app.getPath('userData')
-    const cfHandle = await readGlobalCfHandle(userDataDir)
-    if (!dbContext || !dbContext.db.isOpen) {
-      return {
-        timeZone: getSystemTimeZone(),
-        totalSolved: 0,
-        totalAttemptedProblems: 0,
-        solvedOfAttemptedPercent: null,
-        minAttemptedForPercentage: 10,
-        totalTrackedTimeMs: 0,
-        currentStreak: 0,
-        longestStreak: 0,
-        isPracticedToday: false,
-        solvedByRating: [],
-        cfHandle,
-        cfContestRating: null,
-        hasAnyData: false
-      }
-    }
-    return getAnalyticsSummary(dbContext, { cfHandle })
   })
 
   ipcMain.handle(IPC_CHANNELS.ANALYTICS_GET_OVERVIEW, async (event, rawRange: unknown) => {

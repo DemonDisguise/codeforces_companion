@@ -5,6 +5,7 @@ import type {
   ReconcileNewFileItem
 } from '../../../shared/browserSafe'
 import { ClassifyDialog } from '../components/ClassifyDialog'
+import { FocusTrapDialog } from '../components/FocusTrapDialog'
 import type {
   ProblemListItem,
   ProblemStatus,
@@ -1050,11 +1051,10 @@ export function ReviewPage({
       ) : null}
 
       {syncBatchConfirm ? (
-        <div
+        <FocusTrapDialog
           className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sync-batch-confirm-title"
+          ariaLabelledBy="sync-batch-confirm-title"
+          onClose={() => setSyncBatchConfirm(null)}
         >
           <div className="modal-card">
             <h2 id="sync-batch-confirm-title" className="modal-title">
@@ -1077,15 +1077,14 @@ export function ReviewPage({
               </button>
             </div>
           </div>
-        </div>
+        </FocusTrapDialog>
       ) : null}
 
       {solvedConfirmItem ? (
-        <div
+        <FocusTrapDialog
           className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="solved-confirm-title"
+          ariaLabelledBy="solved-confirm-title"
+          onClose={() => setSolvedConfirmItem(null)}
         >
           <div className="modal-card">
             <h2 id="solved-confirm-title" className="modal-title">
@@ -1112,15 +1111,18 @@ export function ReviewPage({
               </button>
             </div>
           </div>
-        </div>
+        </FocusTrapDialog>
       ) : null}
 
       {revertTarget ? (
-        <div
+        <FocusTrapDialog
           className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="revert-confirm-title"
+          ariaLabelledBy="revert-confirm-title"
+          onClose={() => {
+            setRevertTarget(null)
+            setRevertPreview(null)
+          }}
+          disableEscape={revertBusy}
         >
           <div className="modal-card">
             <h2 id="revert-confirm-title" className="modal-title">
@@ -1177,7 +1179,7 @@ export function ReviewPage({
               </button>
             </div>
           </div>
-        </div>
+        </FocusTrapDialog>
       ) : null}
     </section>
   )

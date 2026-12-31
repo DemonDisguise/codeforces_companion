@@ -28,7 +28,7 @@ function makeTempDir(prefix: string): string {
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
-    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
@@ -91,7 +91,7 @@ function insertProblemRow(ctx: DatabaseContext, contestId: number, idx: string):
   return Number(res.lastInsertRowid)
 }
 
-describe('formatSuggestedCommitMessage (S5.4)', () => {
+describe('formatSuggestedCommitMessage', () => {
   it('returns null when there is no activity on the date', () => {
     const report = makeReport({
       localDate: '2026-12-28',
@@ -318,7 +318,7 @@ describe('formatSuggestedCommitMessage (S5.4)', () => {
     )
   })
 
-  it('aggregates a multi-session day from SQLite matching the S5.1 report data', async () => {
+  it('aggregates a multi-session day from SQLite matching the daily report data', async () => {
     const userDataDir = makeTempDir('cf-s54-userdata-')
     const dbPath = path.join(userDataDir, 'companion.db')
     const context = await initializeDatabase(dbPath)

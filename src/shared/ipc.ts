@@ -1,5 +1,6 @@
 import { isValidRating } from './ratingFolder'
 import { GITIGNORE_MANAGED_ENTRIES } from '../core/gitignore'
+import { isValidReminderTime } from '../core/reminder'
 import {
   isValidLocalDateKey,
   MAX_REFLECTION_LENGTH,
@@ -122,7 +123,11 @@ export const IPC_CHANNELS = {
   UPDATES_DOWNLOAD: 'updates:download',
   UPDATES_INSTALL: 'updates:install',
   UPDATES_SET_AUTO_CHECK: 'updates:setAutoCheck',
-  UPDATES_STATE_CHANGED: 'updates:stateChanged'
+  UPDATES_STATE_CHANGED: 'updates:stateChanged',
+  REMINDERS_GET: 'reminders:get',
+  REMINDERS_SET: 'reminders:set',
+  REMINDERS_SEND_TEST: 'reminders:sendTest',
+  REMINDERS_NAVIGATE_DASHBOARD: 'reminders:navigateDashboard'
 } as const
 
 export type ProblemStatus = 'unreviewed' | 'todo' | 'attempted' | 'later' | 'solved'
@@ -1021,6 +1026,57 @@ export interface CompanionApi {
   installUpdate: () => Promise<UpdateActionResult>
   setAutoCheckUpdates: (payload: SetAutoCheckUpdatesRequest) => Promise<UpdateStatePayload>
   onUpdateStateChanged: (listener: (state: UpdateStatePayload) => void) => () => void
+  getRemindersSettings: () => Promise<ReminderSettingsPayload>
+  setRemindersSettings: (payload: ReminderSettingsPatch) => Promise<ReminderSettingsPayload>
+  sendTestReminder: () => Promise<SendTestReminderResult>
+  onNavigateDashboard: (listener: () => void) => () => void
+}
+
+export interface ReminderSettingsPayload {
+  enabled: boolean
+  time: string
+  skipIfPractised: boolean
+  lastFiredLocalDate: string | null
+  supported: boolean
+}
+
+export interface ReminderSettingsPatch {
+  enabled?: boolean
+  time?: string
+  skipIfPractised?: boolean
+}
+
+export interface SendTestReminderResult {
+  ok: boolean
+  supported: boolean
+  error: string | null
+}
+
+export function validateReminderSettingsPatch(payload: unknown): ReminderSettingsPatch {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    throw new Error('Reminder settings payload must be an object.')
+  }
+  const record = payload as Record<string, unknown>
+  const patch: ReminderSettingsPatch = {}
+  if (record.enabled !== undefined) {
+    if (typeof record.enabled !== 'boolean') {
+      throw new Error('enabled must be a boolean.')
+    }
+    patch.enabled = record.enabled
+  }
+  if (record.time !== undefined) {
+    if (!isValidReminderTime(record.time)) {
+      throw new Error('time must be in 24-hour HH:MM format.')
+    }
+    patch.time = record.time
+  }
+  if (record.skipIfPractised !== undefined) {
+    if (typeof record.skipIfPractised !== 'boolean') {
+      throw new Error('skipIfPractised must be a boolean.')
+    }
+    patch.skipIfPractised = record.skipIfPractised
+  }
+  return patch
 }
 
 export interface OneDriveNoticePayload {

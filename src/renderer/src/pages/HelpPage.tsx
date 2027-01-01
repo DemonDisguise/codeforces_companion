@@ -12,6 +12,7 @@ const HELP_SECTIONS: readonly HelpSectionLink[] = [
   { id: 'help-shortcuts', label: 'Keyboard shortcuts' },
   { id: 'help-analytics', label: 'Analytics' },
   { id: 'help-data-safety', label: 'Data and safety' },
+  { id: 'help-reminders', label: 'Reminders' },
   { id: 'help-updates', label: 'Updates' },
   { id: 'help-troubleshooting', label: 'Troubleshooting and FAQ' }
 ] as const
@@ -314,6 +315,37 @@ export function HelpPage(): React.JSX.Element {
             </ul>
           </section>
 
+          <section id="help-reminders" className="help-section" aria-labelledby="h-reminders">
+            <h2 id="h-reminders" className="help-section-title">
+              Reminders
+            </h2>
+            <p>
+              Enable an optional daily practice reminder in <strong>Settings &gt; Reminders</strong>
+              . It is off by default and uses a neutral, low-pressure message.
+            </p>
+            <ul className="help-list">
+              <li>
+                <strong>Runs only while open:</strong> The reminder checks once a minute and after
+                waking from sleep, only while Codeforces Companion is open or minimized. The app
+                does not start with Windows, does not run in the background, and does not add a tray
+                icon.
+              </li>
+              <li>
+                <strong>Grace window:</strong> A reminder fires at most once per local date, only
+                within 15 minutes after the set time. If you open the app later than that, it skips
+                today instead of firing late.
+              </li>
+              <li>
+                <strong>Skip if already practised today:</strong> On by default. Reuses the same
+                tracked outcome and active practice time check shown on the Dashboard.
+              </li>
+              <li>
+                <strong>Clicking a notification:</strong> Brings Codeforces Companion to the front
+                on the Dashboard.
+              </li>
+            </ul>
+          </section>
+
           <section id="help-updates" className="help-section" aria-labelledby="h-updates">
             <h2 id="h-updates" className="help-section-title">
               Updates
@@ -364,6 +396,16 @@ export function HelpPage(): React.JSX.Element {
                 your local cached catalogue without making network calls. Sync the catalogue in
                 Settings &gt; Codeforces API if you want lookup metadata, or choose{' '}
                 <strong>Add anyway</strong> to add it as a Todo problem.
+              </li>
+              <li>
+                <strong>I did not get a reminder:</strong> Reminders only appear while Codeforces
+                Companion is open or minimized (it does not run after you close the window or start
+                with Windows). Also check Windows <strong>Focus Assist</strong> or{' '}
+                <strong>Do Not Disturb</strong>, and make sure notifications are allowed for
+                Codeforces Companion in{' '}
+                <strong>Windows Settings &gt; System &gt; Notifications</strong>. You can test
+                delivery anytime with <strong>Send test notification</strong> in Settings &gt;
+                Reminders.
               </li>
               <li>
                 <strong>Where is the log file?</strong> Diagnostic logs live at{' '}

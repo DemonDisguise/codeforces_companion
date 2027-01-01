@@ -183,6 +183,20 @@ export {
   type ReportSessionProblemInput
 } from './reports'
 export { formatSuggestedCommitMessage, MAX_COMMIT_MESSAGE_SOLVED_LIST } from './commitMessage'
+export {
+  buildReminderNotificationCopy,
+  defaultReminderSettings,
+  getLocalTimeParts,
+  isValidReminderTime,
+  normalizeReminderSettings,
+  REMINDER_CHECK_INTERVAL_MS,
+  REMINDER_DEFAULT_TIME,
+  REMINDER_GRACE_WINDOW_MINUTES,
+  shouldFireReminder,
+  type LocalTimeParts,
+  type ReminderNotificationCopy,
+  type ReminderSettings
+} from './reminder'
 export { ANALYTICS_CONFIG, CODEFORCES_RANK_BANDS } from './analyticsConfig'
 export {
   aggregateAnalyticsOverview,

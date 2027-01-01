@@ -66,8 +66,10 @@ import {
   type ReconcileRevertResponse,
   type ReconcileRunPayload,
   type ReconcileStatePayload,
+  type ReminderSettingsPayload,
   type RestoreFromBackupResponse,
   type RestoreSnapshotResponse,
+  type SendTestReminderResult,
   type SnapshotInfoPayload,
   type StartupRecoveryReport,
   type StorageOverviewPayload,
@@ -109,6 +111,7 @@ import {
   validateReconcileIgnoreBatchRequest,
   validateReconcileItemRequest,
   validateReconcileRunRequest,
+  validateReminderSettingsPatch,
   validateReportDateRequest,
   validateReportOpenFileRequest,
   validateReportSetReflectionRequest,
@@ -146,6 +149,7 @@ import {
   writeGlobalCfHandle
 } from './settings'
 import type { ShortcutManager } from './shortcutManager'
+import type { ReminderService } from './reminderService'
 import type { UpdaterService } from './updater'
 import {
   ensureWorkspaceRatingFolder,
@@ -187,6 +191,7 @@ export interface RegisterIpcDeps {
   getDocumentsDir?: () => string
   showMessageBox?: (options: { title: string; message: string }) => Promise<void>
   updaterService?: UpdaterService
+  reminderService?: ReminderService
 }
 
 export function registerIpcHandlers(
@@ -1848,4 +1853,40 @@ export function registerIpcHandlers(
       return deps.updaterService.setAutoCheck(autoCheck)
     }
   )
+
+  ipcMain.handle(IPC_CHANNELS.REMINDERS_GET, async (event): Promise<ReminderSettingsPayload> => {
+    assertMainSender(event.sender.id)
+    if (!deps.reminderService) {
+      throw new Error('Reminder service is not available.')
+    }
+    const settings = await deps.reminderService.getSettings()
+    return {
+      ...settings,
+      supported: deps.reminderService.isSupported()
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.REMINDERS_SET,
+    async (event, rawPayload: unknown): Promise<ReminderSettingsPayload> => {
+      assertMainSender(event.sender.id)
+      const patch = validateReminderSettingsPatch(rawPayload)
+      if (!deps.reminderService) {
+        throw new Error('Reminder service is not available.')
+      }
+      const settings = await deps.reminderService.setSettings(patch)
+      return {
+        ...settings,
+        supported: deps.reminderService.isSupported()
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.REMINDERS_SEND_TEST, (event): SendTestReminderResult => {
+    assertMainSender(event.sender.id)
+    if (!deps.reminderService) {
+      throw new Error('Reminder service is not available.')
+    }
+    return deps.reminderService.sendTestNotification()
+  })
 }

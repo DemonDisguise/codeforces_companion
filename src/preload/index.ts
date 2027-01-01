@@ -37,6 +37,7 @@ import {
   type ReconcileItemRequest,
   type ReconcileRunRequest,
   type ReconcileStatePayload,
+  type ReminderSettingsPatch,
   type ReportDateRequest,
   type ReportOpenFileRequest,
   type ReportSetReflectionRequest,
@@ -250,6 +251,19 @@ const companionApi: CompanionApi = {
     ipcRenderer.on(IPC_CHANNELS.UPDATES_STATE_CHANGED, handler)
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.UPDATES_STATE_CHANGED, handler)
+    }
+  },
+  getRemindersSettings: () => ipcRenderer.invoke(IPC_CHANNELS.REMINDERS_GET),
+  setRemindersSettings: (payload: ReminderSettingsPatch) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMINDERS_SET, payload),
+  sendTestReminder: () => ipcRenderer.invoke(IPC_CHANNELS.REMINDERS_SEND_TEST),
+  onNavigateDashboard: (listener: () => void) => {
+    const handler = (): void => {
+      listener()
+    }
+    ipcRenderer.on(IPC_CHANNELS.REMINDERS_NAVIGATE_DASHBOARD, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.REMINDERS_NAVIGATE_DASHBOARD, handler)
     }
   }
 }

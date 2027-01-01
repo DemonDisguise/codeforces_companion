@@ -10,6 +10,7 @@ import type {
   ScanChangesSummary,
   WorkspaceScanPayload
 } from '../../../shared/ipc'
+import { RemindersCard } from '../components/RemindersCard'
 import { StorageAndDataSection } from '../components/StorageAndDataSection'
 import { SuggestedCommitMessage } from '../components/SuggestedCommitMessage'
 import { UpdatesCard } from '../components/UpdatesCard'
@@ -1211,6 +1212,8 @@ export function SettingsPage({
         </div>
 
         <UpdatesCard />
+
+        <RemindersCard />
 
         <div className="settings-card" aria-label="Reports settings">
           <div className="settings-row">

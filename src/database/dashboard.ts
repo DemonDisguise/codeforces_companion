@@ -458,3 +458,35 @@ export function getDashboardSummary(
     totalTodoCount
   }
 }
+
+export interface ReminderPracticeStatus {
+  practisedToday: boolean
+  waitingAttemptedCount: number
+}
+
+/**
+ * Reuses Dashboard's exact "solved today", outcome-day, and active-time definitions
+ * for the daily reminder skip check, plus the count of tracked attempted problems waiting.
+ */
+export function getReminderPracticeStatus(
+  ctx: Pick<DatabaseContext, 'db' | 'sessions'>,
+  options: Pick<GetDashboardSummaryOptions, 'clock' | 'timeZone'> = {}
+): ReminderPracticeStatus {
+  const summary = getDashboardSummary(ctx, options)
+  const attemptedRows = ctx.db
+    .prepare(
+      `SELECT group_rating, rel_path
+       FROM problems
+       WHERE status = 'attempted';`
+    )
+    .all() as Array<{ group_rating: number | null; rel_path: string | null }>
+  const waitingAttemptedCount = attemptedRows.filter((row) =>
+    isTrackedProblemRow(row.group_rating, row.rel_path)
+  ).length
+
+  return {
+    practisedToday:
+      summary.isPracticedToday || summary.solvedToday > 0 || summary.activeTimeTodayMs > 0,
+    waitingAttemptedCount
+  }
+}

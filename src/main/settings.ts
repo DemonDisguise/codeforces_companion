@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, open, readFile, rename } from 'node:fs/promises'
 import path from 'node:path'
-import { clampOverlayOpacity, defaultOverlaySettings, type OverlaySettings } from '../core'
+import {
+  clampOverlayOpacity,
+  defaultOverlaySettings,
+  defaultReminderSettings,
+  normalizeReminderSettings,
+  type OverlaySettings,
+  type ReminderSettings
+} from '../core'
 import type { SettingsRepository } from '../database'
 
 export interface WorkspaceRegistryEntry {
@@ -25,6 +32,7 @@ export interface AppSettings {
   workspaces: WorkspaceRegistryEntry[]
   overlay?: OverlaySettings
   updates?: UpdateSettings
+  reminders?: ReminderSettings
   oneDriveNoticeDismissed?: boolean
   ignoredFoldersDismissedSignature?: string | null
 }
@@ -81,6 +89,7 @@ export function emptySettings(): AppSettings {
     workspaces: [],
     overlay: defaultOverlaySettings(),
     updates: defaultUpdateSettings(),
+    reminders: defaultReminderSettings(),
     oneDriveNoticeDismissed: false,
     ignoredFoldersDismissedSignature: null
   }
@@ -180,6 +189,7 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
       workspaces,
       overlay: normalizeOverlaySettings(record.overlay),
       updates: normalizeUpdateSettings(record.updates),
+      reminders: normalizeReminderSettings(record.reminders),
       oneDriveNoticeDismissed: record.oneDriveNoticeDismissed === true,
       ignoredFoldersDismissedSignature:
         typeof record.ignoredFoldersDismissedSignature === 'string' &&
@@ -215,7 +225,8 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
         }
       ],
       overlay: normalizeOverlaySettings(record.overlay),
-      updates: normalizeUpdateSettings(record.updates)
+      updates: normalizeUpdateSettings(record.updates),
+      reminders: normalizeReminderSettings(record.reminders)
     }
   }
 
@@ -226,7 +237,8 @@ export function normalizeSettingsPayload(raw: unknown): AppSettings | null {
       cfHandle,
       workspaces: [],
       overlay: normalizeOverlaySettings(record.overlay),
-      updates: normalizeUpdateSettings(record.updates)
+      updates: normalizeUpdateSettings(record.updates),
+      reminders: normalizeReminderSettings(record.reminders)
     }
   }
 
@@ -349,6 +361,7 @@ async function writeSettingsInternal(userDataDir: string, settings: AppSettings)
       .filter((w): w is WorkspaceRegistryEntry => w !== null),
     overlay: normalizeOverlaySettings(settings.overlay),
     updates: normalizeUpdateSettings(settings.updates),
+    reminders: normalizeReminderSettings(settings.reminders),
     oneDriveNoticeDismissed: settings.oneDriveNoticeDismissed === true,
     ignoredFoldersDismissedSignature:
       typeof settings.ignoredFoldersDismissedSignature === 'string' &&
@@ -543,6 +556,33 @@ export async function readIgnoredFoldersDismissedSignature(
 ): Promise<string | null> {
   const result = await readSettingsSafe(userDataDir)
   return result.settings.ignoredFoldersDismissedSignature ?? null
+}
+
+export async function readReminderSettings(userDataDir: string): Promise<ReminderSettings> {
+  const result = await readSettingsSafe(userDataDir)
+  return normalizeReminderSettings(result.settings.reminders)
+}
+
+export async function updateReminderSettings(
+  userDataDir: string,
+  patch: Partial<ReminderSettings>
+): Promise<ReminderSettings> {
+  const updated = await updateSettings(userDataDir, (current) => {
+    const base = normalizeReminderSettings(current.reminders)
+    const merged: ReminderSettings = {
+      enabled: patch.enabled !== undefined ? patch.enabled : base.enabled,
+      time: patch.time !== undefined ? patch.time : base.time,
+      skipIfPractised:
+        patch.skipIfPractised !== undefined ? patch.skipIfPractised : base.skipIfPractised,
+      lastFiredLocalDate:
+        patch.lastFiredLocalDate !== undefined ? patch.lastFiredLocalDate : base.lastFiredLocalDate
+    }
+    return {
+      ...current,
+      reminders: normalizeReminderSettings(merged)
+    }
+  })
+  return normalizeReminderSettings(updated.reminders)
 }
 
 export async function setIgnoredFoldersDismissedSignature(

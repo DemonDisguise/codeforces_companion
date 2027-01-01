@@ -1,13 +1,15 @@
-import { app, BrowserWindow, globalShortcut, Menu, session, shell } from 'electron'
+import { app, BrowserWindow, globalShortcut, Menu, powerMonitor, session, shell } from 'electron'
 import { basename, join, resolve } from 'path'
 import { pathToFileURL } from 'url'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { IPC_CHANNELS, isAllowedExternalUrl } from '../shared/ipc'
+import { getReminderPracticeStatus } from '../database'
 import { buildContentSecurityPolicy } from './csp'
 import { registerIpcHandlers } from './ipc'
 import { OverlayManager } from './overlayManager'
 import { shouldQuitOnMainWindowClose } from './quitPolicy'
+import { ReminderService } from './reminderService'
 import { flushSettingsWrites, readOverlaySettings } from './settings'
 import { ShortcutManager } from './shortcutManager'
 import { enforceSingleInstance } from './singleInstance'
@@ -21,6 +23,7 @@ let mainWindowRef: BrowserWindow | null = null
 let overlayManager: OverlayManager | null = null
 let shortcutManager: ShortcutManager | null = null
 let updaterService: UpdaterService | null = null
+let reminderService: ReminderService | null = null
 let isFlushedForQuit = false
 let quitFlushPromise: Promise<void> | null = null
 
@@ -33,6 +36,7 @@ async function flushAndCloseForQuit(): Promise<void> {
     return
   }
   quitFlushPromise = (async () => {
+    reminderService?.dispose()
     shortcutManager?.unregister()
     overlayManager?.destroy()
     workspaceDbManager?.getSessionManager().flushFinalHeartbeat()
@@ -56,6 +60,10 @@ async function flushAndCloseForQuit(): Promise<void> {
 // COMPANION_USER_DATA remains the sole override for isolated tests and smoke runs.
 const companionUserDataOverride = process.env['COMPANION_USER_DATA']?.trim()
 app.setName(APP_USER_DATA_DIR_NAME)
+if (process.platform === 'win32') {
+  // Set early at startup so Windows toast notifications show the app name and icon in packaged builds.
+  app.setAppUserModelId('com.codeforcescompanion.app')
+}
 const resolvedUserDataDir = resolveUserDataPath({
   appDataDir: app.getPath('appData'),
   override: companionUserDataOverride
@@ -191,6 +199,28 @@ function openOrFocusMainWindow(): void {
   mainWindowRef.focus()
 }
 
+function openOrFocusDashboard(): void {
+  const sendNavigate = (win: BrowserWindow): void => {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC_CHANNELS.REMINDERS_NAVIGATE_DASHBOARD)
+    }
+  }
+  if (!mainWindowRef || mainWindowRef.isDestroyed()) {
+    createWindow()
+    const created = mainWindowRef
+    if (created) {
+      created.once('ready-to-show', () => sendNavigate(created))
+    }
+    return
+  }
+  openOrFocusMainWindow()
+  sendNavigate(mainWindowRef)
+}
+
+const handlePowerResume = (): void => {
+  void reminderService?.onSystemResume()
+}
+
 if (gotSingleInstanceLock) {
   app.whenReady().then(async () => {
     electronApp.setAppUserModelId('com.codeforcescompanion.app')
@@ -279,10 +309,24 @@ if (gotSingleInstanceLock) {
     shortcutManager.apply(overlaySettings.pauseShortcut)
     overlayManager.setInitialSettings(overlaySettings)
 
+    reminderService = new ReminderService({
+      userDataDir,
+      getPracticeStatus: () => {
+        const dbContext = workspaceDbManager?.getDbContext()
+        if (!dbContext || !dbContext.db.isOpen) {
+          return { practisedToday: false, waitingAttemptedCount: 0 }
+        }
+        return getReminderPracticeStatus(dbContext)
+      },
+      onOpenDashboard: openOrFocusDashboard
+    })
+    powerMonitor.on('resume', handlePowerResume)
+
     registerIpcHandlers(workspaceDbManager, {
       overlayManager,
       shortcutManager,
       updaterService,
+      reminderService,
       openMainWindow: openOrFocusMainWindow,
       togglePause: () => {
         handleTogglePause()
@@ -308,6 +352,9 @@ if (gotSingleInstanceLock) {
 
     createWindow()
 
+    // Opt-in daily reminder scheduler runs only while the app process is alive.
+    reminderService.start()
+
     // Non-blocking startup auto-check (throttled to 24h, silent on failure, no-op in dev).
     void updaterService.maybeAutoCheckOnStartup()
 
@@ -330,6 +377,9 @@ app.on('before-quit', (event) => {
 })
 
 app.on('will-quit', () => {
+  powerMonitor.removeListener('resume', handlePowerResume)
+  reminderService?.dispose()
+  reminderService = null
   updaterService?.dispose()
   updaterService = null
   shortcutManager?.unregister()

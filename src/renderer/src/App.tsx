@@ -219,9 +219,15 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
         setSessionLoaded(true)
       }
     })
+    const unsubscribeNavigateDashboard = window.companion.onNavigateDashboard(() => {
+      if (active) {
+        setActiveRoute('dashboard')
+      }
+    })
     return () => {
       active = false
       unsubscribeSession()
+      unsubscribeNavigateDashboard()
     }
   }, [readyWorkspacePath, problemsRefreshToken])
 

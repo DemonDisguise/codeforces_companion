@@ -574,11 +574,13 @@ export type { DailyNoteRecord } from './repositories/dailyNotesRepo'
 export {
   dismissAttemptedProblem,
   getDashboardSummary,
+  getReminderPracticeStatus,
   type DashboardPickUpItem,
   type DashboardSummary,
   type DashboardTodoRatingCount,
   type DashboardUnfinishedSessionSummary,
-  type GetDashboardSummaryOptions
+  type GetDashboardSummaryOptions,
+  type ReminderPracticeStatus
 } from './dashboard'
 export { computeSyncSuggestions, getWorkspaceSyncSuggestions } from './syncSuggestions'
 export type {

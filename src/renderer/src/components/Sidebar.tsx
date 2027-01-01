@@ -2,7 +2,7 @@ import type { WorkspaceStatus } from '../../../shared/ipc'
 import logoUrl from '../assets/logo.svg'
 
 export type RouteId =
-  'dashboard' | 'practice' | 'problems' | 'review' | 'analytics' | 'reports' | 'settings'
+  'dashboard' | 'practice' | 'problems' | 'review' | 'analytics' | 'reports' | 'help' | 'settings'
 
 interface NavItem {
   id: RouteId
@@ -96,6 +96,15 @@ export function Sidebar({
       })}
 
       <div className="sidebar-spacer" />
+
+      <button
+        type="button"
+        className={`nav-item${activeRoute === 'help' ? ' nav-item--active' : ''}`}
+        aria-current={activeRoute === 'help' ? 'page' : undefined}
+        onClick={() => onSelectRoute('help')}
+      >
+        Help
+      </button>
 
       <button
         type="button"

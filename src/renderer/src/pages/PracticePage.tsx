@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   buildCodeforcesProblemUrl,
   isValidRating,
+  PRACTICE_OUTCOME_SHORTCUT_HINT,
   type PracticeSessionSnapshot,
   type ProblemAttemptHistorySummary,
   type SessionOutcome
@@ -1001,7 +1002,7 @@ export function PracticePage({
                     Skip
                   </button>
                   <span className="practice-spacer" />
-                  <span className="practice-meta">S · A · L · K</span>
+                  <span className="practice-meta">{PRACTICE_OUTCOME_SHORTCUT_HINT}</span>
                 </div>
 
                 <p className="practice-hint">

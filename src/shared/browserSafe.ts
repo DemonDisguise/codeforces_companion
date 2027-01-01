@@ -67,6 +67,12 @@ export {
   RATING_STEP
 } from './ratingFolder'
 
+export {
+  KEYBOARD_SHORTCUTS,
+  PRACTICE_OUTCOME_SHORTCUT_HINT,
+  type KeyboardShortcutEntry
+} from './shortcuts'
+
 export type {
   DailyProblemRow,
   DailyReportCounts,

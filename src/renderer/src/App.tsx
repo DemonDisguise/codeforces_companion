@@ -17,6 +17,7 @@ import {
 } from './features/onboarding/reviewModel'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { HelpPage } from './pages/HelpPage'
 import { PracticePage } from './pages/PracticePage'
 import { ProblemsPage } from './pages/ProblemsPage'
 import { ReportsPage } from './pages/ReportsPage'
@@ -223,6 +224,17 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
       unsubscribeSession()
     }
   }, [readyWorkspacePath, problemsRefreshToken])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'F1' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault()
+        setActiveRoute('help')
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   const reviewBadgeCount = useMemo(() => {
     const reconcileCount = getReviewBadgeCount(reconcileState)
@@ -462,6 +474,8 @@ function App({ initialTheme }: AppProps): React.JSX.Element {
           <AnalyticsPage refreshToken={problemsRefreshToken} />
         ) : activeRoute === 'reports' ? (
           <ReportsPage refreshToken={problemsRefreshToken} />
+        ) : activeRoute === 'help' ? (
+          <HelpPage />
         ) : activeRoute === 'settings' ? (
           <SettingsPage
             theme={theme}
